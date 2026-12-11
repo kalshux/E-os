@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make e ultra stop failing on installs like "f droid". It should
+**Goal:** Make e ultra stop failing on installs like "f droid", and let it update itself. It should
 edit config files (NixOS configuration.nix included) safely, with a backup,
 a check and an automatic undo. It should install from other sources, take
 plugins, and hand coding requests to an AI.
@@ -528,7 +528,83 @@ python3, jq, flatpak, distrobox, podman, waydroid, claude, ollama.
 - [ ] **Step 4:** Run the tests. They should pass.
 - [ ] **Step 5:** Commit with "e code hands your request to Claude Code or a local model".
 
-### Task 9: Version 1.3, docs, release
+### Task 9: e ultra updates itself
+
+**Files:**
+- Create: `lib/selfupdate.sh`
+- Modify: `e`. Source the module, add the `--update` flag next to
+  `-n|--dry-run` (around line 181), add the phrases below, add
+  explanations, and add `self-update` to the `package-*` confirm group.
+  After a successful `package-update`, call `_e_update_notice`.
+- Test: `tests/run.sh`
+
+**Interfaces:**
+- The release source is `E_UPDATE_REPO` (default `kalshux/e-ultra-`).
+  Tests can override these:
+  - `E_UPDATE_API` (default
+    `https://api.github.com/repos/$E_UPDATE_REPO/releases/latest`)
+  - `E_UPDATE_DL` (default
+    `https://github.com/$E_UPDATE_REPO/releases/download`)
+  - `E_UPDATE_TARBALL` (default
+    `https://github.com/$E_UPDATE_REPO/archive/refs/tags/v%s.tar.gz`)
+- `_e_latest_version`: prints the newest release version without the
+  leading `v`. It reads `tag_name` from `E_UPDATE_API` with curl or wget
+  and a 10 second timeout. It returns 1 when offline.
+- `_e_install_kind`: prints how this copy was installed:
+
+  | Output | Meaning |
+  |---|---|
+  | `git` | there's a `.git` folder in e's folder |
+  | `pacman`, `dpkg` or `rpm` | that package manager owns `$_E_DIR/e` |
+  | `copy` | anything else (install.sh, or copied by hand) |
+
+- `_e_self_update [check]`: compares `VERSION` with
+  `_e_latest_version` using `sort -V`.
+  - If this copy is up to date, it prints "e ultra %s is up to date."
+  - With `check`, it only reports "e ultra %s is out (you have %s).
+    Update with: e update yourself".
+  - Otherwise it updates by install kind:
+
+    | Kind | How it updates |
+    |---|---|
+    | `git` | `git -C dir pull --ff-only` |
+    | `pacman` | `sudo pacman -U --noconfirm "$E_UPDATE_DL/v$V/e-ultra-$V-1-any.pkg.tar.zst"` |
+    | `dpkg` | downloads `e-ultra_${V}-1_all.deb` to a temp dir, then `sudo apt-get install -y ./file` |
+    | `rpm` | `sudo dnf install -y` with the rpm URL, or `sudo zypper install` |
+    | `copy` | downloads and unpacks the tarball, copies `e` and `lib/` into `${_E_DIR}.new`, then swaps with `mv` (old copy to `.old`, new copy into place, then deletes `.old`). It uses sudo when the parent folder isn't writable. Because the running file is renamed, never overwritten, the running e never reads half a new file. |
+
+    After updating, it prints "Updated e ultra to %s." and the release
+    page link, then exits.
+- `_e_update_notice`: runs `_e_self_update check` quietly with a 3
+  second limit. It prints only when there's a newer version.
+- Phrases:
+
+  | Phrase | Result |
+  |---|---|
+  | `update|upgrade (yourself|itself|e|e ultra|e-ultra)`, `self update`, `e --update` | `CMD=_e_self_update`, `INTENT=self-update`, `IS_DESTRUCTIVE=true` |
+  | `check for e ultra updates`, `is there a new e ultra`, `what version are you` | `CMD="_e_self_update check"`, `INTENT=self-check` |
+
+- [ ] **Step 1:** Add tests:
+  - `expect "_e_self_update" "update yourself"`
+  - `expect "_e_self_update" "upgrade e ultra"`
+  - `expect "_e_self_update check" "check for e ultra updates"`
+  - Functional test: run `install.sh` into `$SANDBOX/prefix`. Build a
+    tarball of this repo with `VERSION="9.9"` inside a folder named
+    `e-ultra--9.9`. Set `E_UPDATE_API` to a `file://` JSON with
+    `{"tag_name": "v9.9"}` and `E_UPDATE_TARBALL` to the tarball's
+    `file://` URL, and set `confirm_install` to `no`. Then
+    `$SANDBOX/prefix/bin/e update yourself` should print "Updated e ultra
+    to 9.9", and `e --version` should then show 9.9.
+  - A second run prints "is up to date".
+  - When `E_UPDATE_API` points at a missing file, it prints "Can't reach
+    GitHub" and leaves the install unchanged.
+- [ ] **Step 2:** Run the tests. They should fail.
+- [ ] **Step 3:** Implement `lib/selfupdate.sh`, the flag, the phrases
+  and the notice. Translate the new strings.
+- [ ] **Step 4:** Run the tests and shellcheck. They should pass.
+- [ ] **Step 5:** Commit with "e update yourself".
+
+### Task 10: Version 1.3, docs, release
 
 **Files:**
 - Modify: `e` (VERSION), `packaging/arch/PKGBUILD`,
