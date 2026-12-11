@@ -206,6 +206,33 @@ work. A pacman hook puts it back after `filesystem` updates.
 
 ### e ultra changes (public e-ultra repo, version 1.3)
 
+- **Installs that don't fail confusingly.** Before installing, e checks
+  that the name exists. It joins words that make one app name ("f droid"
+  becomes fdroid, "obs studio" becomes obs-studio) and knows names that
+  differ between distros. If the name still isn't found, e searches and
+  offers the closest matches, then Flathub, instead of handing you a
+  package manager error.
+- **Android apps.** F-Droid, the Play Store and other Android-only apps
+  can't install directly. e explains that, offers to set up Waydroid
+  (which runs Android apps on Linux), and then installs F-Droid inside
+  it.
+- **NixOS done properly.**
+  - On NixOS, `e install X` adds X to `environment.systemPackages` in
+    `/etc/nixos/configuration.nix` and runs `nixos-rebuild switch`.
+    Flake setups work too.
+  - Unfree apps need `nixpkgs.config.allowUnfree = true`. e asks before
+    adding it.
+  - Flatpak and Waydroid are turned on through their NixOS options.
+  - Installing to your nix profile instead is a setting.
+- **Config edits that can't break the system.** Every change follows the
+  same steps:
+  1. Back up the file.
+  2. Make the change.
+  3. Check the file with the right tool: `nix-instantiate --parse`,
+     `visudo -c`, `sshd -t`, `findmnt --verify`, `pacman-conf`, or a
+     JSON or TOML parser.
+  4. If the check fails, or the NixOS rebuild fails, put the backup back
+     automatically and say what went wrong.
 - **Plugins.** e loads plugins from `/usr/share/e-ultra/plugins`,
   `/etc/e-ultra/plugins` and `~/.config/e-ultra/plugins`. A plugin can
   claim a request before e's own rules see it. This keeps e os features
