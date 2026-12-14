@@ -201,6 +201,7 @@ title "Installing e os (this takes a few minutes)"
 PACCONF="$(mktemp)"
 sed -e 's/^#Color/Color/' -e 's/^#\?ParallelDownloads.*/ParallelDownloads = 10/' \
     -e '/^#\[multilib\]/,/^#Include/ s/^#//' "${E_OS_PACCONF:-/etc/pacman.conf}" > "$PACCONF"
+grep -q '^\[multilib\]' "$PACCONF" || printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$PACCONF"
 grep -q '^ParallelDownloads' "$PACCONF" || sed -i '/^\[options\]/a ParallelDownloads = 10' "$PACCONF"
 INSTCONF="$(mktemp)"
 cp "$PACCONF" "$INSTCONF"

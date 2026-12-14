@@ -14,6 +14,7 @@ gaming() {
   if ! multilib_on; then
     say "Steam needs Arch's 32-bit packages (multilib), so turning them on first."
     as_root sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /etc/pacman.conf
+    multilib_on || as_root sh -c 'printf "\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n" >> /etc/pacman.conf'
     as_root pacman -Sy
   fi
   local pkgs="steam gamemode lib32-gamemode mangohud lib32-mangohud ttf-liberation"

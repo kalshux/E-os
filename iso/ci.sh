@@ -9,6 +9,7 @@ OWNER="$(stat -c %u:%g .)"   # the files go back to whoever checked them out
 
 echo "::group::Tools"
 sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /etc/pacman.conf
+grep -q '^\[multilib\]' /etc/pacman.conf || printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
 pacman -Syu --noconfirm --needed archiso base-devel git meson ninja gtk4 libadwaita vte4 >/dev/null
 echo "::endgroup::"
 
