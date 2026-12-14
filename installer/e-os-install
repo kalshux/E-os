@@ -1,0 +1,285 @@
+#!/usr/bin/env bash
+# e-os-install: installs e os from the live USB. It wipes one whole disk.
+#
+# It asks a few questions, shows a summary, and asks once more before it
+# touches the disk. Every answer can come from a variable instead:
+#   E_OS_WIFI E_OS_WIFI_PASS E_OS_KEYMAP E_OS_LANG E_OS_TZ E_OS_DISK
+#   E_OS_DESKTOP E_OS_EXTRAS ("gaming coding") E_OS_KERNEL (zen, lts, linux)
+#   E_OS_USER E_OS_PASSWORD E_OS_HOSTNAME E_OS_FIRMWARE (uefi or bios)
+#   E_OS_YES=1   skip the last "are you sure"
+#   E_OS_DRY=1   print every command instead of running it
+set -euo pipefail
+
+SHARE="${E_OS_SHARE:-/usr/share/e-os}"
+# shellcheck source=base/usr/share/e-os/lib.sh
+source "$SHARE/lib.sh"
+
+TARGET="${E_OS_TARGET:-/mnt}"
+REPO="${E_OS_REPO:-/opt/e-os-repo}"
+if [[ -n "${E_OS_DRY:-}" ]]; then E_OS_LOG=/dev/null; else E_OS_LOG=/var/log/e-os-install.log; fi
+export E_OS_LOG
+
+[[ -n "${E_OS_DRY:-}" || $EUID -eq 0 ]] || exec sudo -E "$0" "$@"
+
+title() { printf '\n  %s%s%s\n' "$_P$_B" "$*" "$_0"; }
+
+# pick VAR "Question" item...  → sets VAR to the chosen item (an answer in $VAR wins)
+pick() {
+  local -n _v="$1"; local q="$2"; shift 2
+  local items=("$@") i a
+  if [[ -n "${_v:-}" ]]; then
+    for i in "${items[@]}"; do [[ "${i%% *}" == "$_v" ]] && return 0; done
+    die "\"$_v\" isn't one of the choices for: $q"
+  fi
+  title "$q"
+  for i in "${!items[@]}"; do printf '   %2d  %s\n' "$((i+1))" "${items[$i]}"; done
+  while true; do
+    printf '   > '; read -r a || die "No answer."
+    [[ "$a" =~ ^[0-9]+$ ]] && (( a >= 1 && a <= ${#items[@]} )) && { _v="${items[$((a-1))]%% *}"; return 0; }
+    for i in "${items[@]}"; do [[ "${i%% *}" == "$a" ]] && { _v="$a"; return 0; }; done
+    warn "Type a number from the list."
+  done
+}
+
+# ask_text VAR "Question" [default] [check-function]
+ask_text() {
+  local -n _t="$1"; local q="$2" def="${3:-}" chk="${4:-}" a
+  if [[ -n "${_t:-}" ]]; then
+    [[ -z "$chk" ]] || "$chk" "$_t" || die "\"$_t\" isn't a good answer for: $q"
+    return 0
+  fi
+  while true; do
+    printf '\n  %s%s%s%s ' "$_B" "$q" "$_0" "${def:+ [$def]}"; read -r a || die "No answer."
+    a="${a:-$def}"
+    if [[ -n "$a" ]] && { [[ -z "$chk" ]] || "$chk" "$a"; }; then _t="$a"; return 0; fi
+  done
+}
+
+# ── 1. internet ──────────────────────────────────────────────────────────
+online() { [[ -n "${E_OS_DRY:-}" ]] || ping -c1 -W3 archlinux.org &>/dev/null; }
+
+connect_wifi() {
+  online && return 0
+  title "You're offline. Let's join a Wi-Fi network."
+  local dev; dev="$(iwctl device list 2>/dev/null | awk '/station/ {print $1; exit}')"
+  [[ -n "$dev" ]] || die "No Wi-Fi card found. Plug in a network cable and run e-os-install again."
+  iwctl station "$dev" scan || true; sleep 3
+  iwctl station "$dev" get-networks || true
+  ask_text E_OS_WIFI "Network name:"
+  if [[ -z "${E_OS_WIFI_PASS:-}" ]]; then printf '  Password (empty if none): '; read -rs E_OS_WIFI_PASS || true; echo; fi
+  if [[ -n "${E_OS_WIFI_PASS:-}" ]]; then
+    iwctl --passphrase "$E_OS_WIFI_PASS" station "$dev" connect "$E_OS_WIFI" || true
+  else
+    iwctl station "$dev" connect "$E_OS_WIFI" || true
+  fi
+  local i; for i in 1 2 3 4 5 6 7 8 9 10; do online && { good "Connected."; return 0; }; sleep 2; done
+  die "Couldn't get online. Check the password and run e-os-install again."
+}
+
+# ── checks for answers ───────────────────────────────────────────────────
+ok_tz()   { [[ "$1" != *..* && -f "${E_OS_ZONEINFO:-/usr/share/zoneinfo}/$1" ]] || { warn "Not a time zone. Try something like Europe/Berlin or America/New_York."; return 1; }; }
+ok_user() { [[ "$1" =~ ^[a-z_][a-z0-9_-]{0,30}$ && "$1" != root ]] || { warn "Use small letters, numbers, - or _, starting with a letter."; return 1; }; }
+ok_host() { [[ "$1" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]] || { warn "Use letters, numbers and -."; return 1; }; }
+
+# disks someone could install to: not the USB we booted from, not CDs or RAM disks
+list_disks() {
+  if [[ -n "${E_OS_DISKS+x}" ]]; then [[ -z "$E_OS_DISKS" ]] && return 0; printf '%s\n' "$E_OS_DISKS" | tr ';' '\n'; return; fi
+  local boot=""
+  boot="$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null || true)"
+  [[ -n "$boot" ]] && boot="/dev/$(lsblk -no PKNAME "$boot" 2>/dev/null | head -1)"
+  lsblk -dpno NAME,SIZE,MODEL,TYPE | awk '$NF=="disk"' | while read -r name size rest; do
+    [[ "$name" == "$boot" || "$name" == /dev/zram* || "$name" == /dev/loop* ]] && continue
+    rest="${rest% disk}"
+    echo "$name $size ${rest:-disk}"
+  done
+}
+
+# the Nth partition of a disk: /dev/sda → /dev/sda1, /dev/nvme0n1 → /dev/nvme0n1p1
+part() { if [[ "$1" =~ [0-9]$ ]]; then echo "${1}p$2"; else echo "${1}$2"; fi; }
+
+_typed="" _ex=""
+declare -A LOCALE=([en]=en_US [es]=es_ES [fr]=fr_FR [pt]=pt_BR [ru]=ru_RU [zh]=zh_CN [hi]=hi_IN
+                   [ur]=ur_PK [ar]=ar_SA [bn]=bn_BD [ko]=ko_KR)
+
+# ── the questions ────────────────────────────────────────────────────────
+printf '\n  %se os installer%s\n' "$_P$_B" "$_0"
+say "A few questions, then it installs. Nothing changes until you say yes at the end."
+
+connect_wifi
+
+pick E_OS_KEYMAP "Keyboard layout" "us  (US English)" "uk  (UK English)" "de-latin1  (German)" \
+  "fr-latin1  (French)" "es  (Spanish)" "la-latin1  (Latin American)" "it  (Italian)" "pt-latin1  (Portuguese)" \
+  "br-abnt2  (Brazilian)" "ru  (Russian)" "jp106  (Japanese)" "dvorak  (Dvorak)"
+[[ -n "${E_OS_DRY:-}" ]] || loadkeys "$E_OS_KEYMAP" 2>/dev/null || true
+
+pick E_OS_LANG "Language (for e ultra and the system)" "en  English" "es  Español" "fr  Français" \
+  "pt  Português" "ru  Русский" "zh  中文" "hi  हिन्दी" "ur  اردو" "ar  العربية" "bn  বাংলা" "ko  한국어"
+
+tz_guess=UTC
+[[ -n "${E_OS_TZ:-}${E_OS_DRY:-}" ]] || tz_guess="$(curl -fsm 3 https://ipapi.co/timezone 2>/dev/null || echo UTC)"
+ask_text E_OS_TZ "Time zone (like Europe/Berlin, America/New_York):" "$tz_guess" ok_tz
+
+mapfile -t DISKS < <(list_disks)
+[[ ${#DISKS[@]} -gt 0 ]] || die "No disk to install to was found."
+if [[ -z "${E_OS_DISK:-}" ]]; then
+  pick E_OS_DISK "Which disk should e os use? EVERYTHING ON IT WILL BE ERASED." "${DISKS[@]}"
+  ask_text _typed "Type the disk's name to confirm (${E_OS_DISK}):"
+  [[ "$_typed" == "$E_OS_DISK" || "/dev/$_typed" == "$E_OS_DISK" ]] || die "That didn't match, so nothing was changed."
+else
+  printf '%s\n' "${DISKS[@]}" | grep -q "^$E_OS_DISK " || die "$E_OS_DISK isn't a disk e os can use."
+fi
+
+DESKTOPS=()
+for id in $(desktop_ids); do DESKTOPS+=("$id  $(desktop_field "$id" 2)"); done
+pick E_OS_DESKTOP "Which desktop?" "${DESKTOPS[@]}"
+
+if [[ -z "${E_OS_EXTRAS+x}" ]]; then
+  pick _ex "Extras (you can always add them later)" "none  Nothing extra" "gaming  Steam, GameMode, MangoHud" \
+    "coding  git and build tools" "both  Gaming and coding"
+  case "$_ex" in none) E_OS_EXTRAS="" ;; both) E_OS_EXTRAS="gaming coding" ;; *) E_OS_EXTRAS="$_ex" ;; esac
+fi
+for x in $E_OS_EXTRAS; do [[ "$x" == gaming || "$x" == coding ]] || die "\"$x\" isn't an extra. Use gaming, coding or both."; done
+
+pick E_OS_KERNEL "Kernel" "zen  Zen (recommended: smooth for games and desktops)" "lts  LTS (changes least)" \
+  "linux  Standard Arch kernel"
+
+ask_text E_OS_USER "Your username:" "" ok_user
+if [[ -z "${E_OS_PASSWORD:-}" ]]; then
+  while true; do
+    printf '\n  %sPassword:%s ' "$_B" "$_0"; read -rs p1; echo
+    printf '  %sSame password again:%s ' "$_B" "$_0"; read -rs p2; echo
+    [[ -n "$p1" && "$p1" == "$p2" ]] && { E_OS_PASSWORD="$p1"; break; }
+    warn "They didn't match (or were empty). Try again."
+  done
+fi
+ask_text E_OS_HOSTNAME "Computer name:" "e-os" ok_host
+
+FIRMWARE="${E_OS_FIRMWARE:-$([[ -d /sys/firmware/efi ]] && echo uefi || echo bios)}"
+KPKG="$([[ "$E_OS_KERNEL" == linux ]] && echo linux || echo "linux-$E_OS_KERNEL")"
+
+# ── summary ──────────────────────────────────────────────────────────────
+title "Ready to install"
+printf '   %-12s %s\n' "Disk" "$E_OS_DISK  (will be erased)" "Desktop" "$(desktop_field "$E_OS_DESKTOP" 2)" \
+  "Extras" "${E_OS_EXTRAS:-none}" "Kernel" "$KPKG" "Language" "${LOCALE[$E_OS_LANG]}" "Keyboard" "$E_OS_KEYMAP" \
+  "Time zone" "$E_OS_TZ" "User" "$E_OS_USER" "Computer" "$E_OS_HOSTNAME" "Boot" "$FIRMWARE"
+echo
+if [[ -z "${E_OS_YES:-}" ]]; then
+  printf '   %sErase %s and install e os?%s Type yes: ' "$_R$_B" "$E_OS_DISK" "$_0"
+  read -r a || a=""
+  [[ "${a,,}" == yes ]] || die "Stopped. Nothing was changed."
+fi
+
+# ── the disk ─────────────────────────────────────────────────────────────
+title "Setting up the disk"
+P1="$(part "$E_OS_DISK" 1)"; P2="$(part "$E_OS_DISK" 2)"
+run umount -R "$TARGET" 2>/dev/null || true
+run wipefs -af "$E_OS_DISK"
+run sgdisk --zap-all "$E_OS_DISK"
+if [[ "$FIRMWARE" == uefi ]]; then
+  run sgdisk -n1:0:+1G -t1:ef00 -c1:EFI -n2:0:0 -t2:8300 -c2:e-os "$E_OS_DISK"
+else
+  run sgdisk -n1:0:+1M -t1:ef02 -c1:BIOS -n2:0:0 -t2:8300 -c2:e-os "$E_OS_DISK"
+fi
+run partprobe "$E_OS_DISK" || true
+run udevadm settle
+[[ "$FIRMWARE" == uefi ]] && run mkfs.fat -F32 -n EFI "$P1"
+run mkfs.btrfs -f -L e-os "$P2"
+run mount "$P2" "$TARGET"
+for sv in @ @home @cache @log; do run btrfs subvolume create "$TARGET/$sv"; done
+run umount "$TARGET"
+OPTS="compress=zstd:1,noatime"
+run mount -o "subvol=@,$OPTS" "$P2" "$TARGET"
+run mkdir -p "$TARGET/home" "$TARGET/var/cache" "$TARGET/var/log" "$TARGET/boot"
+run mount -o "subvol=@home,$OPTS" "$P2" "$TARGET/home"
+run mount -o "subvol=@cache,$OPTS" "$P2" "$TARGET/var/cache"
+run mount -o "subvol=@log,$OPTS" "$P2" "$TARGET/var/log"
+[[ "$FIRMWARE" == uefi ]] && run mount -o fmask=0077,dmask=0077 "$P1" "$TARGET/boot"
+
+# ── packages ─────────────────────────────────────────────────────────────
+title "Installing e os (this takes a few minutes)"
+# pacman settings for the new system: 32-bit packages (Steam), faster downloads, color
+PACCONF="$(mktemp)"
+sed -e 's/^#Color/Color/' -e 's/^#\?ParallelDownloads.*/ParallelDownloads = 10/' \
+    -e '/^#\[multilib\]/,/^#Include/ s/^#//' "${E_OS_PACCONF:-/etc/pacman.conf}" > "$PACCONF"
+grep -q '^ParallelDownloads' "$PACCONF" || sed -i '/^\[options\]/a ParallelDownloads = 10' "$PACCONF"
+INSTCONF="$(mktemp)"
+cp "$PACCONF" "$INSTCONF"
+printf '\n[e-os]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$REPO" >> "$INSTCONF"
+
+PKGS=(base "$KPKG" linux-firmware btrfs-progs networkmanager sudo nano bash-completion
+      zram-generator pacman-contrib e-ultra e-os-base)
+uc="$(cpu_microcode)"; [[ -n "$uc" ]] && PKGS+=("$uc")
+[[ "$FIRMWARE" == bios ]] && PKGS+=(grub)
+if [[ "$E_OS_DESKTOP" != none ]]; then
+  read -r -a dp <<< "$(desktop_packages "$E_OS_DESKTOP")"
+  read -r -a gp <<< "$(gpu_packages)"
+  PKGS+=("${dp[@]}" "${gp[@]}")
+  [[ " ${gp[*]} " == *" nvidia-open-dkms "* ]] && PKGS+=("$KPKG-headers")
+fi
+run pacstrap -C "$INSTCONF" -K "$TARGET" "${PKGS[@]}"
+if [[ -n "${E_OS_DRY:-}" ]]; then
+  run genfstab -U "$TARGET" ">>" "$TARGET/etc/fstab"
+else
+  say "   → genfstab -U $TARGET >> $TARGET/etc/fstab"
+  genfstab -U "$TARGET" >> "$TARGET/etc/fstab"
+  install -m644 "$PACCONF" "$TARGET/etc/pacman.conf"
+  install -m644 "$TARGET/usr/share/e-os/os-release" "$TARGET/etc/os-release"
+fi
+
+# ── the system ───────────────────────────────────────────────────────────
+title "Setting up the system"
+in_target() { run arch-chroot "$TARGET" "$@"; }
+# put_file PATH (stdin is the content)
+put_file() {
+  if [[ -n "${E_OS_DRY:-}" ]]; then printf '   %s→%s write %s\n' "$_G" "$_0" "$TARGET$1"; cat >/dev/null; return; fi
+  mkdir -p "$(dirname "$TARGET$1")"; cat > "$TARGET$1"
+}
+loc="${LOCALE[$E_OS_LANG]}.UTF-8"
+in_target ln -sf "/usr/share/zoneinfo/$E_OS_TZ" /etc/localtime
+in_target hwclock --systohc
+in_target sed -i -e "s/^#en_US.UTF-8/en_US.UTF-8/" -e "s/^#$loc/$loc/" /etc/locale.gen
+in_target locale-gen
+echo "LANG=$loc" | put_file /etc/locale.conf
+echo "KEYMAP=$E_OS_KEYMAP" | put_file /etc/vconsole.conf
+echo "$E_OS_HOSTNAME" | put_file /etc/hostname
+printf '127.0.0.1 localhost\n::1 localhost\n127.0.1.1 %s\n' "$E_OS_HOSTNAME" | put_file /etc/hosts
+echo '%wheel ALL=(ALL:ALL) ALL' | put_file /etc/sudoers.d/10-wheel
+in_target useradd -m -G wheel -s /bin/bash "$E_OS_USER"
+printf '   %s→%s set the password for %s (hidden)\n' "$_G" "$_0" "$E_OS_USER"
+[[ -n "${E_OS_DRY:-}" ]] || printf '%s:%s\n' "$E_OS_USER" "$E_OS_PASSWORD" | arch-chroot "$TARGET" chpasswd
+in_target passwd -l root
+in_target systemctl enable NetworkManager.service systemd-timesyncd.service fstrim.timer
+# plain sentences in the terminal go to e
+printf '\n# e os: a line that is not a command goes to e\n[[ -r /usr/share/e-os/shell/e.bash ]] && source /usr/share/e-os/shell/e.bash\n' |
+  { if [[ -n "${E_OS_DRY:-}" ]]; then put_file "/home/$E_OS_USER/.bashrc (added to)"; else cat >> "$TARGET/home/$E_OS_USER/.bashrc"; fi; }
+
+# ── the boot loader ──────────────────────────────────────────────────────
+title "Installing the boot loader"
+if [[ -n "${E_OS_DRY:-}" ]]; then UUID="<uuid of $P2>"; else UUID="$(blkid -s UUID -o value "$P2")"; fi
+if [[ "$FIRMWARE" == uefi ]]; then
+  in_target bootctl install
+  printf 'default e-os.conf\ntimeout 2\nconsole-mode max\neditor no\n' | put_file /boot/loader/loader.conf
+  initrd=""; [[ -n "$uc" ]] && initrd="initrd  /$uc.img"$'\n'
+  printf 'title   e os\nlinux   /vmlinuz-%s\n%sinitrd  /initramfs-%s.img\noptions root=UUID=%s rootflags=subvol=@ rw quiet zswap.enabled=0\n' \
+    "$KPKG" "$initrd" "$KPKG" "$UUID" | put_file /boot/loader/entries/e-os.conf
+else
+  in_target sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="e os"/; s/^GRUB_CMDLINE_LINUX_DEFAULT="/&zswap.enabled=0 /' /etc/default/grub
+  in_target grub-install --target=i386-pc "$E_OS_DISK"
+  in_target grub-mkconfig -o /boot/grub/grub.cfg
+fi
+
+# ── desktop and extras ───────────────────────────────────────────────────
+title "Setting up $(desktop_field "$E_OS_DESKTOP" 2)"
+in_target env E_OS_DRY="${E_OS_DRY:-}" e-os-desktop --no-install --user "$E_OS_USER" "$E_OS_DESKTOP"
+for x in $E_OS_EXTRAS; do
+  title "Setting up $x"
+  in_target env E_OS_YES=1 E_OS_PICK="" E_OS_DRY="${E_OS_DRY:-}" e-os-setup "$x"
+done
+
+run umount -R "$TARGET"
+rm -f "$PACCONF" "$INSTCONF"
+title "e os is installed."
+say "Take out the USB and restart. Then log in as ${_B}$E_OS_USER${_0}."
+[[ "$E_OS_DESKTOP" == none ]] || say "The e ultra app opens when you log in. Tell it what you want."
+say "Try: e set up coding, e change desktop to hyprland, e install steam"
+if [[ -z "${E_OS_DRY:-}" && -z "${E_OS_YES:-}" ]] && ask "Restart now?"; then reboot; fi

@@ -1,0 +1,21 @@
+# Maintainer: kalshux <kalshux@users.noreply.github.com>
+# The e ultra app: a window where you type what you want.
+pkgname=e-os-app
+pkgver=0.1
+pkgrel=1
+pkgdesc="The e ultra app for e os"
+arch=('x86_64')
+url="https://github.com/kalshux/E-os"
+license=('MIT')
+depends=('gtk4' 'libadwaita' 'vte4' 'e-ultra')
+makedepends=('meson' 'ninja')
+
+build() {
+  arch-meson "$startdir/../../app" build
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+  install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -82,9 +82,10 @@ desktop_packages() {
 gpu_packages() {
   local cards; cards="${E_OS_GPU:-$(lspci 2>/dev/null | grep -Ei 'vga|3d|display')}"
   local out="mesa"
-  [[ "${cards,,}" == *amd* || "${cards,,}" == *ati* || "${cards,,}" == *radeon* ]] && out+=" vulkan-radeon lib32-vulkan-radeon lib32-mesa"
-  [[ "${cards,,}" == *intel* ]] && out+=" vulkan-intel lib32-vulkan-intel intel-media-driver lib32-mesa"
-  [[ "${cards,,}" == *nvidia* ]] && out+=" nvidia-open-dkms nvidia-utils lib32-nvidia-utils"
+  # whole words only: "Corporation" has "ati" in it
+  grep -qiwE 'amd|ati|radeon|amd/ati' <<< "$cards" && out+=" vulkan-radeon lib32-vulkan-radeon lib32-mesa"
+  grep -qiw 'intel' <<< "$cards" && out+=" vulkan-intel lib32-vulkan-intel intel-media-driver lib32-mesa"
+  grep -qiw 'nvidia' <<< "$cards" && out+=" nvidia-open-dkms nvidia-utils lib32-nvidia-utils"
   echo "$out" | xargs -n1 | awk '!seen[$0]++' | xargs
 }
 

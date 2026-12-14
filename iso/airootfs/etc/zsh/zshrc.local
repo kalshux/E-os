@@ -1,0 +1,2 @@
+# e os live USB: plain sentences go to e
+[[ -r /usr/share/e-os/shell/e.zsh ]] && source /usr/share/e-os/shell/e.zsh

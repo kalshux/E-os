@@ -1,0 +1,39 @@
+# Maintainer: kalshux <kalshux@users.noreply.github.com>
+# e ultra from the main branch of the public repo, for the e os image.
+pkgname=e-ultra
+pkgver=1.9
+pkgrel=1
+pkgdesc="Say what you want in plain words and get the right Linux command"
+arch=('any')
+url="https://github.com/kalshux/e-ultra-"
+license=('MIT')
+depends=('bash' 'coreutils' 'findutils' 'gawk' 'grep' 'procps-ng' 'sed')
+makedepends=('git')
+optdepends=('glib2: move deleted files to the trash'
+            'networkmanager: list wifi networks'
+            'zip: compress folders'
+            'fzf: nicer menus'
+            'python-gobject: the desktop helper'
+            'gtk-layer-shell: the desktop helper on Wayland')
+source=("e-ultra::git+https://github.com/kalshux/e-ultra-.git#branch=main")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd e-ultra
+  sed -n 's/^VERSION="\(.*\)"/\1/p' e | head -1
+}
+
+package() {
+  cd e-ultra
+  install -d "$pkgdir/usr/share/e-ultra/lib/lang" "$pkgdir/usr/share/e-ultra/lib/cepro"
+  install -m755 e "$pkgdir/usr/share/e-ultra/e"
+  install -m644 lib/*.sh "$pkgdir/usr/share/e-ultra/lib/"
+  install -m644 lib/lang/*.sh "$pkgdir/usr/share/e-ultra/lib/lang/"
+  install -m644 lib/cepro/*.py "$pkgdir/usr/share/e-ultra/lib/cepro/"
+  find lib/cepro -maxdepth 1 -name '*.png' -exec install -m644 {} "$pkgdir/usr/share/e-ultra/lib/cepro/" \;
+  install -m644 hooks.example.sh "$pkgdir/usr/share/e-ultra/"
+  install -d "$pkgdir/usr/bin"
+  ln -s /usr/share/e-ultra/e "$pkgdir/usr/bin/e"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,20 @@
+# Maintainer: kalshux <kalshux@users.noreply.github.com>
+# The e os tools and settings: desktops, setup, speed tweaks, the e ultra plugin.
+pkgname=e-os-base
+pkgver=0.1
+pkgrel=1
+pkgdesc="e os tools and settings"
+arch=('any')
+url="https://github.com/kalshux/E-os"
+license=('MIT')
+depends=('bash' 'e-ultra' 'pciutils' 'zram-generator' 'pacman-contrib' 'sudo')
+optdepends=('power-profiles-daemon: gaming mode'
+            'cpupower: gaming mode without power-profiles-daemon')
+backup=('etc/makepkg.conf.d/e-os.conf')
+
+package() {
+  local base="$startdir/../../base"
+  cp -a "$base/." "$pkgdir/"
+  chmod 755 "$pkgdir"/usr/bin/*
+  install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

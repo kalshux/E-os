@@ -68,7 +68,8 @@ coding() {
   [[ ${#pkgs[@]} -gt 0 ]] && as_root pacman -S --needed --noconfirm "${pkgs[@]}"
   for x in "${after[@]}"; do
     case "$x" in
-      rustup) run rustup default stable ;;
+      rustup) if [[ $EUID -eq 0 && -n "$(main_user)" ]]; then run runuser -u "$(main_user)" -- rustup default stable
+              else run rustup default stable; fi ;;
       claude) as_root npm install -g @anthropic-ai/claude-code
               say "${_D}Start it in any folder with: claude  (or: e code <what you want>)${_0}" ;;
     esac
