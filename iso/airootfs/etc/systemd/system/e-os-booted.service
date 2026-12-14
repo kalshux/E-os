@@ -1,0 +1,15 @@
+# Writes one line to the serial port once the live system is up, so the
+# boot check in CI (tests/boot.sh) knows the image works. Only in a virtual machine.
+[Unit]
+Description=Say that e os has booted
+ConditionVirtualization=vm
+After=multi-user.target
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+ExecStart=/bin/sh -c 'echo "e os booted: $$(e --version 2>&1 | head -n 1)" > /dev/ttyS0'
+TimeoutStartSec=20
+
+[Install]
+WantedBy=multi-user.target

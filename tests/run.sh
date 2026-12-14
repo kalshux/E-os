@@ -141,5 +141,23 @@ done
 grep -qx 'e-ultra' iso/packages.extra && ok || bad "iso has e-ultra"
 grep -qx 'e-os-base' iso/packages.extra && ok || bad "iso has e-os-base"
 
+# ── boot check (tests/boot.sh), with a stand-in for the virtual machine ──
+U=iso/airootfs/etc/systemd/system
+[[ -f $U/e-os-booted.service && -L $U/multi-user.target.wants/e-os-booted.service ]] && ok || bad "live image says when it has booted"
+grep -q 'ConditionVirtualization=vm' $U/e-os-booted.service 2>/dev/null && ok || bad "boot note only in a virtual machine"
+grep -q 'tests/boot.sh' .github/workflows/image.yml && ok || bad "CI boots the image"
+mkdir -p "$T/vm"
+fakevm() {  # fakevm WHAT-THE-SERIAL-PORT-GETS
+  printf '#!/bin/sh\nfor a; do case "$a" in file:*) printf "%%s\\n" "%s" > "${a#file:}";; esac; done\nexec sleep 30\n' "$1" > "$T/vm/qemu-system-x86_64"
+  chmod +x "$T/vm/qemu-system-x86_64"
+}
+touch "$T/fake.iso"
+fakevm "e os booted: e 2.0"
+out="$(PATH="$T/vm:$PATH" E_OS_BOOT_POLL=0.2 bash tests/boot.sh "$T/fake.iso" 1 2>&1)" && has "boot: ok" "$out" "e 2.0" || bad "boot: ok" "$out"
+fakevm "e os booted: e: command not found"
+out="$(PATH="$T/vm:$PATH" E_OS_BOOT_POLL=0.2 bash tests/boot.sh "$T/fake.iso" 1 2>&1)" && bad "boot: e broken" "$out" || has "boot: e broken" "$out" "e ultra"
+fakevm "Kernel panic"
+out="$(PATH="$T/vm:$PATH" E_OS_BOOT_POLL=0.2 E_OS_BOOT_SECONDS=2 bash tests/boot.sh "$T/fake.iso" 2>&1)" && bad "boot: never" "$out" || has "boot: never" "$out" "didn't finish booting" "Kernel panic"
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [[ $fail -eq 0 ]]
