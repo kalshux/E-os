@@ -1,0 +1,12 @@
+[Trigger]
+Operation = Upgrade
+Operation = Install
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Keeping only the 2 newest versions of each package in the cache...
+When = PostTransaction
+Exec = /usr/bin/paccache -rk2
+Depends = pacman-contrib

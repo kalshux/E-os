@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# e-os-setup gaming   Steam, GameMode, MangoHud, 32-bit drivers and fonts
+# e-os-setup coding   git and build tools, then pick editors, languages and more
+# E_OS_PICK="1 3" answers the coding question (for tests and unattended installs).
+set -euo pipefail
+# shellcheck source=../share/e-os/lib.sh
+source "${E_OS_SHARE:-/usr/share/e-os}/lib.sh"
+
+multilib_on() {
+  grep -q '^\[multilib\]' "${E_OS_ROOT:-}/etc/pacman.conf" 2>/dev/null
+}
+
+gaming() {
+  if ! multilib_on; then
+    say "Steam needs Arch's 32-bit packages (multilib), so turning them on first."
+    as_root sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /etc/pacman.conf
+    as_root pacman -Sy
+  fi
+  local pkgs="steam gamemode lib32-gamemode mangohud lib32-mangohud ttf-liberation"
+  local g; for g in $(gpu_packages); do [[ "$g" == lib32-* ]] && pkgs+=" $g"; done
+  say "Setting up ${_B}gaming${_0}:"
+  # shellcheck disable=SC2086
+  as_root pacman -S --needed --noconfirm $pkgs
+  local u; u="$(main_user)"
+  [[ -n "$u" ]] && as_root usermod -aG gamemode "$u" 2>/dev/null || true
+  good "Gaming is set up. Steam is in your app list."
+  say "${_D}More game launchers: e install lutris, or e install heroic games launcher from flathub${_0}"
+  say "${_D}Turn on full CPU speed while you play: e gaming mode on${_0}"
+}
+
+# id | what people see | packages (or a special step)
+CODING=(
+  "neovim|Neovim (editor in the terminal)|neovim"
+  "code|Code - OSS (VS Code, open source)|code"
+  "helix|Helix (editor in the terminal)|helix"
+  "python|Python|python python-pip"
+  "node|JavaScript (Node.js and npm)|nodejs npm"
+  "rust|Rust|rustup @rustup"
+  "go|Go|go"
+  "java|Java|jdk-openjdk"
+  "podman|Containers (Podman and Distrobox)|podman distrobox"
+  "gh|GitHub CLI|github-cli"
+  "claude|Claude Code (AI that writes code with you)|nodejs npm @claude"
+  "ollama|Ollama (AI models on your own computer)|ollama"
+)
+
+coding() {
+  say "Setting up ${_B}coding${_0}: git and the build tools first."
+  as_root pacman -S --needed --noconfirm git base-devel
+  echo
+  say "What else do you want? Type the numbers, with spaces (or press Enter for nothing):"
+  local i=1 row
+  for row in "${CODING[@]}"; do
+    IFS='|' read -r _id label _p <<< "$row"
+    printf '   %2d  %s\n' "$i" "$label"; i=$((i+1))
+  done
+  local pick
+  if [[ -n "${E_OS_PICK+x}" ]]; then pick="$E_OS_PICK"
+  else printf '   > '; read -r pick || pick=""; fi
+  local pkgs=() after=() n
+  for n in $pick; do
+    [[ "$n" =~ ^[0-9]+$ ]] && (( n >= 1 && n <= ${#CODING[@]} )) || { warn "Skipping \"$n\": not a number from the list."; continue; }
+    IFS='|' read -r _id _label p <<< "${CODING[$((n-1))]}"
+    local x; for x in $p; do
+      if [[ "$x" == @* ]]; then after+=("${x#@}"); else pkgs+=("$x"); fi
+    done
+  done
+  [[ ${#pkgs[@]} -gt 0 ]] && as_root pacman -S --needed --noconfirm "${pkgs[@]}"
+  for x in "${after[@]}"; do
+    case "$x" in
+      rustup) run rustup default stable ;;
+      claude) as_root npm install -g @anthropic-ai/claude-code
+              say "${_D}Start it in any folder with: claude  (or: e code <what you want>)${_0}" ;;
+    esac
+  done
+  good "Coding is set up."
+}
+
+case "${1:-}" in
+  gaming) gaming ;;
+  coding) coding ;;
+  *) die "Use: e-os-setup gaming, or e-os-setup coding" ;;
+esac

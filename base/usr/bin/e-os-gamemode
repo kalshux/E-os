@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# e-os-gamemode on|off|status: run the CPU at full speed for games, and back.
+set -euo pipefail
+# shellcheck source=../share/e-os/lib.sh
+source "${E_OS_SHARE:-/usr/share/e-os}/lib.sh"
+
+mode="${1:-status}"
+gov_files() { ls /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor 2>/dev/null || true; }
+
+case "$mode" in
+  on|off)
+    if command -v powerprofilesctl &>/dev/null; then
+      run powerprofilesctl set "$([[ $mode == on ]] && echo performance || echo balanced)"
+    elif command -v cpupower &>/dev/null; then
+      as_root cpupower frequency-set -g "$([[ $mode == on ]] && echo performance || echo schedutil)"
+    elif [[ -n "$(gov_files)" ]]; then
+      g="$([[ $mode == on ]] && echo performance || echo schedutil)"
+      # shellcheck disable=SC2046
+      as_root sh -c "echo $g | tee $(gov_files | xargs) >/dev/null"
+    else
+      die "This computer doesn't let e os change the CPU speed."
+    fi
+    if [[ $mode == on ]]; then
+      good "Gaming mode is on. Turn it off with: e gaming mode off"
+      command -v gamemoded &>/dev/null || say "${_D}Tip: e set up gaming adds GameMode, which games can turn on by themselves.${_0}"
+    else
+      good "Gaming mode is off."
+    fi ;;
+  status)
+    if command -v powerprofilesctl &>/dev/null; then
+      say "Power profile: $(powerprofilesctl get)"
+    else
+      f="$(gov_files | head -1)"
+      [[ -n "$f" ]] && say "CPU governor: $(cat "$f")" || say "No CPU speed settings on this computer."
+    fi ;;
+  *) die "Use: e-os-gamemode on, off or status" ;;
+esac

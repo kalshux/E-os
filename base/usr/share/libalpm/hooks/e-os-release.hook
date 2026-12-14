@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+
+[Action]
+Description = Keeping the e os name...
+When = PostTransaction
+Exec = /usr/bin/cp -f /usr/share/e-os/os-release /etc/os-release

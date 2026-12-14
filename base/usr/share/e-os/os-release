@@ -1,0 +1,8 @@
+NAME="e os"
+PRETTY_NAME="e os"
+ID=e-os
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;106;79;216"
+HOME_URL="https://github.com/kalshux/E-os"
+LOGO=archlinux-logo
