@@ -1,7 +1,7 @@
 # Maintainer: kalshux <kalshux@users.noreply.github.com>
 # e ultra from the main branch of the public repo, for the e os image.
 pkgname=e-ultra
-pkgver=1.9
+pkgver=2.0
 pkgrel=1
 pkgdesc="Say what you want in plain words and get the right Linux command"
 arch=('any')
@@ -14,7 +14,8 @@ optdepends=('glib2: move deleted files to the trash'
             'zip: compress folders'
             'fzf: nicer menus'
             'python-gobject: the desktop helper'
-            'gtk-layer-shell: the desktop helper on Wayland')
+            'gtk-layer-shell: the desktop helper on Wayland'
+            'ollama: ask an AI on this computer when e doesn'\''t know')
 source=("e-ultra::git+https://github.com/kalshux/e-ultra-.git#branch=main")
 sha256sums=('SKIP')
 
