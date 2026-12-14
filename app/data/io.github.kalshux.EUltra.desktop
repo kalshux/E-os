@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=e ultra
+GenericName=Tell your computer what you want
+Comment=Say what you want in plain words and e does it
+Exec=e-ultra-app %U
+Icon=io.github.kalshux.EUltra
+Terminal=false
+Categories=System;Utility;TerminalEmulator;
+Keywords=terminal;install;settings;command;help;
+StartupNotify=true

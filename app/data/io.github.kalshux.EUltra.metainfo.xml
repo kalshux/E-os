@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.kalshux.EUltra</id>
+  <name>e ultra</name>
+  <summary>Tell your computer what you want</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.kalshux"><name>kalshux</name></developer>
+  <description>
+    <p>Type what you want in plain words, like "install firefox" or "show disk space", and e finds the right command, shows it, and runs it when you say yes.</p>
+  </description>
+  <launchable type="desktop-id">io.github.kalshux.EUltra.desktop</launchable>
+  <url type="homepage">https://github.com/kalshux/e-ultra-</url>
+</component>

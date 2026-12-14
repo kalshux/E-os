@@ -1,0 +1,45 @@
+name: Image
+
+on:
+  push:
+    branches: [main]
+    paths: [base/**, installer/**, iso/**, packages/**, app/**, tests/**, .github/workflows/image.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: image
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/run.sh
+
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q meson libgtk-4-dev libadwaita-1-dev libvte-2.91-gtk4-dev
+      - run: meson setup build app --werror && meson compile -C build
+
+  image:
+    needs: [test, app]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - name: Build in Arch
+        run: docker run --rm --privileged -v "$PWD:/src" archlinux:latest bash /src/iso/ci.sh /src/out
+      - name: Put it in the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --prerelease --title "e os (latest build)" \
+            --notes "The newest e os live USB, built from main. Write e-os-x86_64.iso to a USB stick, boot it, and type e-os-install."
+          gh release upload latest out/e-os-x86_64.iso out/e-os-x86_64.iso.sha256 --clobber

@@ -27,10 +27,10 @@ hasnt() {
 # ── lint ─────────────────────────────────────────────────────────────────
 if command -v shellcheck >/dev/null; then
   if out="$(shellcheck -x -S warning installer/e-os-install base/usr/bin/* base/usr/share/e-os/lib.sh \
-            base/usr/share/e-os/shell/e.bash base/usr/share/e-ultra/plugins/e-os.sh iso/build.sh 2>&1)"; then ok
+            base/usr/share/e-os/shell/e.bash base/usr/share/e-ultra/plugins/e-os.sh iso/build.sh iso/ci.sh iso/package-names.sh 2>&1)"; then ok
   else bad "shellcheck" "$out"; fi
 fi
-for f in installer/e-os-install base/usr/bin/* iso/build.sh; do
+for f in installer/e-os-install base/usr/bin/* iso/*.sh; do
   if bash -n "$f" 2>/dev/null; then ok; else bad "syntax: $f"; fi
 done
 
