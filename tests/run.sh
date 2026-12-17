@@ -2,7 +2,7 @@
 # e os tests. They run anywhere with bash: everything is a dry run.
 #   tests/run.sh
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 ROOT="$PWD"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 export E_OS_SHARE="$ROOT/base/usr/share/e-os" E_OS_DRY=1 PATH="$ROOT/base/usr/bin:$PATH"
@@ -196,11 +196,17 @@ has "get e os asks for a token once" "$out" "personal-access-tokens"
 cmp -s "$T/home/Downloads/e-os-x86_64.iso" "$A/assets/11" && ok || bad "the ISO is downloaded" "$out"
 [[ "$(cat "$T/e.args" 2>/dev/null)" == "try $T/home/Downloads/e-os-x86_64.iso" ]] && ok || bad "then e asks VM or USB"
 hasnt "the saved token is used next time" "$(get 2>&1 </dev/null)" "personal-access-tokens"
-rm -f "$T/home/Downloads/e-os-x86_64.iso"; head -c 1000 "$A/assets/11" > "$T/home/Downloads/e-os-x86_64.iso.part"
-get >/dev/null 2>&1; cmp -s "$T/home/Downloads/e-os-x86_64.iso" "$A/assets/11" && ok || bad "a cut-off download is finished"
-rm -f "$T/home/Downloads/e-os-x86_64.iso"; head -c 65536 /dev/urandom > "$T/home/Downloads/e-os-x86_64.iso.part"
+# a cut-off download has the build's checksum in its name, so a newer build never finishes an older one's
+H=$(sha256sum "$A/assets/11" | cut -c1-12)
+rm -f "$T/home/Downloads/e-os-x86_64.iso"; head -c 1000 "$A/assets/11" > "$T/home/Downloads/e-os-x86_64.iso.$H.part"
+get >/dev/null 2>&1; cmp -s "$T/home/Downloads/e-os-x86_64.iso" "$A/assets/11" && [[ ! -e "$T/home/Downloads/e-os-x86_64.iso.$H.part" ]] && ok || bad "a cut-off download is finished"
+rm -f "$T/home/Downloads/e-os-x86_64.iso"; head -c 1000 /dev/urandom > "$T/home/Downloads/e-os-x86_64.iso.0123456789ab.part"; head -c 1000 /dev/urandom > "$T/home/Downloads/e-os-x86_64.iso.part"
+out="$(get 2>&1)"
+cmp -s "$T/home/Downloads/e-os-x86_64.iso" "$A/assets/11" && [[ "$out" != *damaged* ]] && ok || bad "a cut-off download of an older build starts over, without a damaged one" "$out"
+[[ ! -e "$T/home/Downloads/e-os-x86_64.iso.0123456789ab.part" && ! -e "$T/home/Downloads/e-os-x86_64.iso.part" ]] && ok || bad "an older build's parts are gone"
+rm -f "$T/home/Downloads/e-os-x86_64.iso"; head -c 65536 /dev/urandom > "$T/home/Downloads/e-os-x86_64.iso.$H.part"
 has "a damaged download is deleted" "$(get 2>&1)" "damaged"
-[[ ! -e "$T/home/Downloads/e-os-x86_64.iso.part" ]] && ok || bad "the damaged part is gone"
+[[ ! -e "$T/home/Downloads/e-os-x86_64.iso.$H.part" ]] && ok || bad "the damaged part is gone"
 mv "$A/tags/latest" "$T/latest.json"
 has "a token that doesn't work is forgotten" "$(get 2>&1)" "forgot"
 [[ ! -e "$T/home/.config/e-ultra/e-os-token" ]] && ok || bad "the bad token file is gone"
@@ -209,6 +215,7 @@ FAKE_GH_TOKEN=ghtok get >/dev/null 2>&1 </dev/null && [[ ! -e "$T/home/.config/e
 
 # ── image ────────────────────────────────────────────────────────────────
 for p in packages/*/PKGBUILD; do
+  # shellcheck disable=SC1090  # each package's PKGBUILD, by name
   if (source "$p" && [[ -n "$pkgname" && -n "$pkgver" ]] && declare -f package >/dev/null); then ok; else bad "PKGBUILD: $p"; fi
 done
 grep -qx 'e-ultra' iso/packages.extra && ok || bad "iso has e-ultra"

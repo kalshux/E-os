@@ -126,7 +126,8 @@ _eos_assets() {
 
 # _eos_get_iso: the newest e os ISO into Downloads, checked, then "e try" on it
 _eos_get_iso() {
-  local api="${E_OS_API:-https://api.github.com}" dl json rc=0 id size name iso_id="" iso_size="" sum_id="" want part
+  local api="${E_OS_API:-https://api.github.com}" dl json rc=0 id size name iso_id="" iso_size="" sum_id="" want part f
+  local -; set +f   # e matches with globbing off
   dl="$(_eos_dl)"
   mkdir -p "$dl" || return 1
   json="$(mktemp)" || return 1
@@ -167,7 +168,12 @@ _eos_get_iso() {
   if [[ -f "$dl/$_EOS_ISO" && "$(_eos_sum "$dl/$_EOS_ISO")" == "$want" ]]; then
     echo "  You already have the newest e os ISO."
   else
-    part="$dl/$_EOS_ISO.part"
+    # a cut-off download has the build's checksum in its name: one from an
+    # older build can't be finished with this one's bytes, so it goes
+    part="$dl/$_EOS_ISO.${want:0:12}.part"
+    for f in "$dl/$_EOS_ISO".part "$dl/$_EOS_ISO".*.part; do
+      if [[ -f "$f" && "$f" != "$part" ]]; then rm -f -- "$f"; fi
+    done
     if [[ -f "$part" ]] && (( $(_eos_size "$part") > iso_size )); then rm -f "$part"; fi
     if [[ ! -f "$part" ]] || (( $(_eos_size "$part") < iso_size )); then
       echo "  Downloading e os ($(( iso_size / 1048576 )) MB)..."
