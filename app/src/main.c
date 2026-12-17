@@ -153,6 +153,50 @@ static void on_edit_config(GtkButton *b, gpointer data)
   g_free(s);
 }
 
+/* "Try an ISO…": pick a file, then e asks whether to run it in a virtual
+ * machine or put it on a USB stick */
+static void on_iso_chosen(GObject *source, GAsyncResult *res, gpointer data)
+{
+  App *app = data;
+  GFile *f = gtk_file_dialog_open_finish(GTK_FILE_DIALOG(source), res, NULL);
+  if (!f) return; /* cancelled */
+  char *path = g_file_get_path(f);
+  if (path) {
+    char *s = g_strdup_printf("try %s", path);
+    run_e(app, s);
+    g_free(s);
+    g_free(path);
+  }
+  g_object_unref(f);
+}
+
+static void on_try_iso(GtkButton *b, gpointer data)
+{
+  GtkFileDialog *d = gtk_file_dialog_new();
+  gtk_file_dialog_set_title(d, "Try an ISO");
+  /* Downloads, as e finds it: the user-dirs setting, else ~/Downloads */
+  const char *dl = g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);
+  char *home_dl = g_build_filename(g_get_home_dir(), "Downloads", NULL);
+  if (!dl) dl = home_dl;
+  if (g_file_test(dl, G_FILE_TEST_IS_DIR)) {
+    GFile *folder = g_file_new_for_path(dl);
+    gtk_file_dialog_set_initial_folder(d, folder);
+    g_object_unref(folder);
+  }
+  g_free(home_dl);
+  GtkFileFilter *iso = gtk_file_filter_new();
+  gtk_file_filter_set_name(iso, "ISO files");
+  gtk_file_filter_add_suffix(iso, "iso");
+  GListStore *filters = g_list_store_new(GTK_TYPE_FILE_FILTER);
+  g_list_store_append(filters, iso);
+  gtk_file_dialog_set_filters(d, G_LIST_MODEL(filters));
+  gtk_file_dialog_set_default_filter(d, iso);
+  gtk_file_dialog_open(d, GTK_WINDOW(gtk_widget_get_root(GTK_WIDGET(b))), NULL, on_iso_chosen, data);
+  g_object_unref(filters);
+  g_object_unref(iso);
+  g_object_unref(d);
+}
+
 static GtkWidget *say_button(App *app, const char *label, const char *say)
 {
   GtkWidget *b = gtk_button_new_with_label(label);
@@ -314,6 +358,9 @@ static void activate(GtkApplication *gapp, gpointer user_data)
   gtk_box_append(GTK_BOX(r), say_button(app, "Disk space", "show disk space"));
   gtk_box_append(GTK_BOX(r), say_button(app, "RAM", "how much ram"));
   gtk_box_append(GTK_BOX(r), say_button(app, "Clean up", "clean up"));
+  GtkWidget *iso = gtk_button_new_with_label("Try an ISO…");
+  g_signal_connect(iso, "clicked", G_CALLBACK(on_try_iso), app);
+  gtk_box_append(GTK_BOX(r), iso);
   gtk_box_append(GTK_BOX(r), say_button(app, "Restart", "restart"));
 
   r = row(grid, y++, "Configs");
