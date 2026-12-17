@@ -140,6 +140,72 @@ has "plugin use desktop" "$(plugin 'use the sway desktop')" "e-os-desktop sway"
 has "plugin unknown desktop" "$(plugin 'change desktop to beos')" "e-os-desktop list"
 has "plugin gaming mode" "$(plugin 'turn on gaming mode')" "e-os-gamemode on"
 has "plugin other words" "$(plugin 'how much ram')" "no match"
+has "plugin get e os" "$(E_OS_LIVE_MARK=/nonexistent plugin 'get e os')" "_eos_get_iso | plugin-eos-get"
+has "plugin install e os off the USB" "$(E_OS_LIVE_MARK=/nonexistent plugin 'install e os')" "_eos_get_iso"
+has "plugin install e os on the USB" "$(E_OS_LIVE_MARK=$T plugin 'install e os')" "sudo e-os-install"
+has "plugin try e os" "$(E_OS_LIVE_MARK=/nonexistent plugin 'try e-os')" "_eos_get_iso"
+has "plugin download eos" "$(E_OS_LIVE_MARK=/nonexistent plugin 'download eos')" "_eos_get_iso"
+has "plugin desktops only on e os" "$(E_OS_SHARE=/nonexistent plugin 'install the gnome desktop')" "no match"
+has "plugin gaming only on e os" "$(E_OS_SHARE=/nonexistent plugin 'set up gaming')" "no match"
+
+# getting the ISO from any computer: GitHub's API as file:// (asset 11 is the
+# ISO, 12 its checksum), a gh that's logged out unless FAKE_GH_TOKEN is set,
+# and an e that writes down what it was asked
+PLUGIN="$ROOT/base/usr/share/e-ultra/plugins/e-os.sh"
+A="$T/api/repos/kalshux/E-os/releases"; mkdir -p "$A/tags" "$A/assets" "$T/getbin" "$T/home"
+head -c 65536 /dev/urandom > "$A/assets/11"
+printf '%s  e-os-x86_64.iso\n' "$(sha256sum "$A/assets/11" | cut -d' ' -f1)" > "$A/assets/12"
+cat > "$A/tags/latest" <<'JSON'
+{
+  "url": "https://api.github.com/repos/kalshux/E-os/releases/1",
+  "name": "e os (latest build)",
+  "assets": [
+    {
+      "url": "https://api.github.com/repos/kalshux/E-os/releases/assets/11",
+      "id": 11,
+      "name": "e-os-x86_64.iso",
+      "uploader": { "login": "kalshux", "id": 1, "url": "https://api.github.com/users/kalshux" },
+      "size": 65536
+    },
+    {
+      "url": "https://api.github.com/repos/kalshux/E-os/releases/assets/12",
+      "id": 12,
+      "name": "e-os-x86_64.iso.sha256",
+      "uploader": { "login": "kalshux", "id": 1, "url": "https://api.github.com/users/kalshux" },
+      "size": 82
+    }
+  ]
+}
+JSON
+# shellcheck disable=SC2016  # these stand-ins expand their own variables
+printf '#!/bin/sh\n[ "$1 $2" = "auth token" ] && [ -n "$FAKE_GH_TOKEN" ] && { echo "$FAKE_GH_TOKEN"; exit 0; }\nexit 1\n' > "$T/getbin/gh"
+printf '#!/bin/sh\necho "$*" > "%s/e.args"\n' "$T" > "$T/getbin/e"
+chmod +x "$T/getbin/gh" "$T/getbin/e"
+assets() { bash -c 'source "$1"; _eos_assets "$2"' _ "$PLUGIN" "$1"; }
+[[ "$(assets "$A/tags/latest")" == $'11 65536 e-os-x86_64.iso\n12 82 e-os-x86_64.iso.sha256' ]] && ok || bad "the release's assets" "$(assets "$A/tags/latest")"
+tr -d ' \n' < "$A/tags/latest" > "$T/compact.json"
+[[ "$(assets "$T/compact.json")" == $'11 65536 e-os-x86_64.iso\n12 82 e-os-x86_64.iso.sha256' ]] && ok || bad "the release's assets, compact JSON" "$(assets "$T/compact.json")"
+# as e runs it: nounset, pipefail and nocasematch on
+get() {
+  E_OS_API="file://$T/api" HOME="$T/home" XDG_CONFIG_HOME="$T/home/.config" PATH="$T/getbin:$PATH" \
+    bash -c 'set -uo pipefail; shopt -s nocasematch; source "$1"; _eos_get_iso' _ "$PLUGIN"
+}
+out="$(echo tok123 | get 2>&1)"
+has "get e os asks for a token once" "$out" "personal-access-tokens"
+[[ "$(stat -c %a "$T/home/.config/e-ultra/e-os-token" 2>/dev/null)" == 600 ]] && ok || bad "the token only its owner can read"
+cmp -s "$T/home/Downloads/e-os-x86_64.iso" "$A/assets/11" && ok || bad "the ISO is downloaded" "$out"
+[[ "$(cat "$T/e.args" 2>/dev/null)" == "try $T/home/Downloads/e-os-x86_64.iso" ]] && ok || bad "then e asks VM or USB"
+hasnt "the saved token is used next time" "$(get 2>&1 </dev/null)" "personal-access-tokens"
+rm -f "$T/home/Downloads/e-os-x86_64.iso"; head -c 1000 "$A/assets/11" > "$T/home/Downloads/e-os-x86_64.iso.part"
+get >/dev/null 2>&1; cmp -s "$T/home/Downloads/e-os-x86_64.iso" "$A/assets/11" && ok || bad "a cut-off download is finished"
+rm -f "$T/home/Downloads/e-os-x86_64.iso"; head -c 65536 /dev/urandom > "$T/home/Downloads/e-os-x86_64.iso.part"
+has "a damaged download is deleted" "$(get 2>&1)" "damaged"
+[[ ! -e "$T/home/Downloads/e-os-x86_64.iso.part" ]] && ok || bad "the damaged part is gone"
+mv "$A/tags/latest" "$T/latest.json"
+has "a token that doesn't work is forgotten" "$(get 2>&1)" "forgot"
+[[ ! -e "$T/home/.config/e-ultra/e-os-token" ]] && ok || bad "the bad token file is gone"
+mv "$T/latest.json" "$A/tags/latest"
+FAKE_GH_TOKEN=ghtok get >/dev/null 2>&1 </dev/null && [[ ! -e "$T/home/.config/e-ultra/e-os-token" ]] && ok || bad "gh's token is used without asking"
 
 # ── image ────────────────────────────────────────────────────────────────
 for p in packages/*/PKGBUILD; do

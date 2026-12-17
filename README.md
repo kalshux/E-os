@@ -8,6 +8,30 @@ instead of learning package managers and config file paths.
 Nothing is preinstalled except the desktop you pick and the e ultra app.
 Everything else is one sentence away.
 
+## Getting e os with e ultra
+
+On any Linux or Windows computer with [e ultra](https://github.com/kalshux/e-ultra-)
+2.0 or newer, the e os plugin downloads the newest ISO, checks it, and asks
+whether to run it in a virtual machine or put it on a USB stick:
+
+```
+mkdir -p ~/.config/e-ultra/plugins
+gh api repos/kalshux/E-os/contents/base/usr/share/e-ultra/plugins/e-os.sh \
+  -H 'Accept: application/vnd.github.raw' > ~/.config/e-ultra/plugins/e-os.sh
+e get e os
+```
+
+While this repository is private, the download needs GitHub access to it.
+If `gh` is logged in to an account that can see it, e uses that. If not, e
+asks once for a token: make a fine-grained one at
+<https://github.com/settings/personal-access-tokens/new> with read-only
+access to the Contents of kalshux/E-os. e keeps it in
+`~/.config/e-ultra/e-os-token`, readable only by you, and forgets it if
+GitHub stops accepting it.
+
+A download that stops picks up where it left off the next time. A file that
+doesn't match its checksum is deleted, and e says so.
+
 ## Installing e os
 
 ### What you need
@@ -109,7 +133,16 @@ aren't commands go to e.
 
 ## Trying it in a virtual machine
 
-With QEMU on Linux:
+With e ultra 2.0 or newer, `e get e os` asks, or:
+
+```
+e run e-os-x86_64.iso in a vm
+```
+
+e sets up QEMU (VirtualBox on Windows) and keeps the VM in `~/VMs`, so what
+you install in it stays. `e start the e-os-x86_64 vm` starts it again.
+
+With QEMU by hand on Linux:
 
 ```
 qemu-img create -f qcow2 e-os.qcow2 30G
