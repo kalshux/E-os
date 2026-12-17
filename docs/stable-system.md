@@ -42,12 +42,13 @@ Links are at the end of this section.
 | Encryption | An installer question (section 10) |
 | Games: one-step setup, speed, and knowing what will run | `e set up gaming`, the zen kernel and tweaks, and `e will <game> work` (section 12) |
 | Windows programs | `e run setup.exe`, through Bottles, outside the system (section 12) |
+| Windows-only games, like Valorant | Their anti-cheat blocks Linux and virtual machines, so they run in Windows next to e os. `e play valorant` restarts into Windows for them, with Secure Boot kept on (sections 12 and 14). |
 | Not too many confusing choices | Every installer question has a recommended answer, and e explains things in plain words |
 | A good first start | A welcome page in the e ultra app: pick a browser and the basics, one tap each (section 11) |
 | Backups | `e back up my files to <drive>` (section 13) |
 | Keeping Windows | Installing next to it, in free space (section 14) |
 | A graphical installer | Later: the next big step after this plan |
-| Secure Boot | Later: it needs a signed boot chain |
+| Secure Boot | Supported: e os signs its own boot files, so Secure Boot can stay on (section 14) |
 
 Sources:
 
@@ -58,6 +59,9 @@ Sources:
 - [newcomer pain points](https://www.learnlinux.tv/5-things-i-hate-about-linux-lets-make-linux-great/)
 - [too many choices](https://www.theregister.com/2025/12/22/what_linux_desktop_really_needs/)
 - [Windows programs](https://hackaday.com/2024/12/31/why-2025-will-not-be-the-year-of-linux-on-the-desktop)
+- [Vanguard on Linux: broken](https://www.gamingonlinux.com/anticheat/vendor/Vanguard)
+- [Valorant needs Secure Boot and TPM 2.0 on Windows 11](https://support-valorant.riotgames.com/hc/articles/10088435639571)
+- [Valorant isn't on GeForce NOW](https://www.sportskeeda.com/valorant/fact-check-can-play-valorant-nvidia-geforce-now)
 
 ## Goals
 
@@ -81,9 +85,11 @@ Sources:
 - A read-only system. Installing an app stays instant.
 - Whole-system image downloads (A/B images, like SteamOS).
 - A website with a download button. That needs a public repo; later.
-- A graphical installer, Secure Boot, or unlocking the disk with the TPM
-  chip. These come later; the graphical installer is the next big step
-  after this plan.
+- A graphical installer, or unlocking the disk with the TPM chip. These
+  come later; the graphical installer is the next big step after this
+  plan.
+- Running games whose anti-cheat blocks Linux inside Linux, or hiding a
+  virtual machine from that anti-cheat. That's what gets accounts banned.
 - Still not: our own package mirror or package signing, or ARM.
 
 ## Would be a failure even if it works
@@ -435,6 +441,8 @@ The e ultra app gets a "Try an ISO…" button.
 | `check my hardware` | adds drivers for hardware added later |
 | `will <game> work` | says whether its anti-cheat allows Linux, and how well it runs |
 | `run setup.exe` | runs a Windows program with Bottles |
+| `play valorant` | restarts into Windows for a game that only runs there |
+| `set up secure boot` | signs e os's boot files and enrolls its key, so Secure Boot can stay on |
 | `bring back <file>`, `show my files from yesterday`, `delete <file> for good` | gets deleted or changed files back, or removes one for good |
 | `back up my files to <drive>`, `restore my files from <drive>` | backs up to a USB or other drive, or restores from it |
 | `set up my printer`, `set up my scanner` | installs and turns on printing or scanning |
@@ -505,7 +513,7 @@ hardware` does the same.
 
 ### 12. Games and Windows programs
 
-Both are e ultra (public), for any distro.
+The first two are e ultra (public), for any distro. The third is e os.
 
 - **`e will <game> work`** looks the game up in two public lists:
   AreWeAntiCheatYet (whether its anti-cheat allows Linux) and ProtonDB (how
@@ -516,6 +524,16 @@ Both are e ultra (public), for any distro.
   programs in its own sandbox, outside the system. If there's a Linux
   version or a good Linux alternative, e suggests that first, as it does
   now.
+- **Games whose anti-cheat blocks Linux** (Valorant, League of Legends and
+  others):
+  - They don't run under Proton or in a virtual machine. Tricks that hide a
+    virtual machine from the anti-cheat are what get accounts banned, so e
+    doesn't try.
+  - With Windows next to e os (section 14), `e play valorant` asks, then
+    restarts into Windows once (GRUB's `next_entry`). The restart after that
+    comes back to e os.
+  - Without Windows, e says why the game can't run and how installing next
+    to Windows would work.
 
 ### 13. Your files
 
@@ -552,6 +570,27 @@ only.
 - Windows keeps the hardware clock in local time and Linux keeps it in UTC,
   which makes the clock wrong after switching. Next to Windows, e os uses
   local time too.
+
+**Secure Boot stays on.** Valorant and some other anti-cheat games need
+Secure Boot and TPM 2.0 on in Windows 11. Turning Secure Boot off and on in
+the firmware for every switch would be miserable, so e os can start with it
+on. This works on any UEFI computer, with or without Windows.
+
+- `e set up secure boot` walks you through it:
+  1. You put the firmware in Setup Mode once. e says where that usually is
+     for common makers.
+  2. e enrolls its own key next to Microsoft's (with `sbctl`), so Windows
+     and graphics card firmware keep working.
+  3. You turn Secure Boot on.
+- Each version's kernel, initramfs and settings become one signed file on
+  the FAT partition (a unified kernel image). GRUB is signed, with its
+  modules built in. The trial start gets its own signed file with the trial
+  settings.
+- The keys are generated on the computer at install. They live in a
+  subvolume that every version shares, readable by root only, and on the
+  encrypted partition when encryption is on.
+- After the keys change, BitLocker may ask for its recovery key once.
+- TPM 2.0 is a firmware switch that Windows uses. e os leaves it alone.
 
 ### 15. Staying light
 
@@ -608,7 +647,7 @@ All in one place:
    printers, and the welcome page.
 6. Games and Windows programs.
 7. Your files: getting deleted files back, and backups.
-8. Next to Windows.
+8. Next to Windows, Secure Boot, and `e play` for Windows-only games.
 
 ## Left to the builder
 
@@ -621,6 +660,7 @@ All in one place:
 - Which browsers and everyday apps the welcome page offers.
 - The ports `allow <app> through the firewall` knows.
 - How `will <game> work` finds a game by its name.
+- How `set up secure boot` explains Setup Mode for common firmware makers.
 
 ## Risks
 
@@ -644,3 +684,7 @@ All in one place:
 - **Encryption:** a forgotten disk password means the files are gone.
 - **Game lookups** use two community-run websites. If they change, `will
   <game> work` says it can't tell instead of guessing.
+- **Secure Boot setup happens in each computer's firmware, which differs
+  between makers.** e explains, but some firmware is confusing. Keeping
+  Microsoft's keys avoids the known case where removing them stops a
+  graphics card from showing anything.
