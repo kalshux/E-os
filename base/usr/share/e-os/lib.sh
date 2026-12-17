@@ -74,7 +74,15 @@ desktop_find() {
 desktop_packages() {
   local p; p="$(desktop_field "$1" 4)"
   [[ "$p" == "-" ]] && return 0
-  echo "$p $(grep -v '^\s*#' "$E_OS_SHARE/desktop-common.conf" | xargs)"
+  echo "$p $(grep -v '^\s*#' "$E_OS_SHARE/desktop-common.conf" | xargs) $(lang_fonts)"
+}
+
+# lang_fonts: fonts the system language needs that noto-fonts doesn't have.
+# The installer sets E_OS_LANG; afterwards the language is in /etc/locale.conf.
+lang_fonts() {
+  local l="${E_OS_LANG:-}"
+  [[ -n "$l" ]] || l="$(sed -n 's/^LANG=//p' "${E_OS_LOCALE_CONF:-/etc/locale.conf}" 2>/dev/null)"
+  case "$l" in zh*|ko*|ja*) echo noto-fonts-cjk ;; esac
 }
 
 # ── hardware ─────────────────────────────────────────────────────────────

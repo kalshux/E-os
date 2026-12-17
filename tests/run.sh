@@ -76,6 +76,13 @@ has "install nvidia + extras" "$out" " linux " "nvidia-open-dkms" "linux-headers
 
 out="$(install_run E_OS_LANG=ko E_OS_KEYMAP=de-latin1)"
 has "install language" "$out" "ko_KR.UTF-8" "Keyboard     de-latin1"
+# noto-fonts has no Chinese or Korean: without these, the desktop shows empty boxes
+has "install chinese gets its fonts" "$(install_run E_OS_LANG=zh)" "noto-fonts-cjk" "zh_CN.UTF-8"
+has "install korean gets its fonts" "$out" "noto-fonts-cjk"
+hasnt "install english needs no cjk fonts" "$(install_run)" "noto-fonts-cjk"
+hasnt "install console needs no fonts" "$(install_run E_OS_LANG=zh E_OS_DESKTOP=none)" "noto-fonts-cjk"
+printf 'LANG=ko_KR.UTF-8\n' > "$T/locale.conf"
+[[ "$(E_OS_LANG='' E_OS_LOCALE_CONF="$T/locale.conf" desktop_packages sway)" == *noto-fonts-cjk* ]] && ok || bad "a desktop added later gets the language's fonts"
 
 for id in $(desktop_ids); do
   out="$(install_run E_OS_DESKTOP="$id")"
