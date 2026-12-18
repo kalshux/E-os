@@ -110,6 +110,8 @@ The installed system gets:
 - `base` and the kernel (zen by default; LTS or the standard kernel if
   you pick it), plus `linux-firmware` and CPU microcode
 - btrfs tools, NetworkManager, sudo and nano
+- git and base-devel (make, gcc and the rest): projects' install steps
+  take them for granted
 - zram-generator and pacman-contrib
 - drivers for your graphics card, picked automatically (AMD, Intel or
   NVIDIA)
@@ -119,6 +121,11 @@ The installed system gets:
 
 Pacman gets multilib (needed for Steam), parallel downloads and color
 turned on.
+
+`/etc/profile.d/e-os-paths.sh` puts the folders where pip, pipx, cargo, go
+and gem install your own programs on PATH, and lets `pip install` put
+packages in your own folder. With sudo, Arch's guard that keeps pip away
+from the system's Python stays.
 
 ### The installer
 

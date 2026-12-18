@@ -207,8 +207,9 @@ INSTCONF="$(mktemp)"
 cp "$PACCONF" "$INSTCONF"
 printf '\n[e-os]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$REPO" >> "$INSTCONF"
 
+# git and base-devel (make, gcc and the rest): projects' instructions take them for granted
 PKGS=(base "$KPKG" linux-firmware btrfs-progs networkmanager sudo nano bash-completion
-      zram-generator pacman-contrib e-ultra e-os-base)
+      zram-generator pacman-contrib git base-devel e-ultra e-os-base)
 uc="$(cpu_microcode)"; [[ -n "$uc" ]] && PKGS+=("$uc")
 [[ "$FIRMWARE" == bios ]] && PKGS+=(grub)
 if [[ "$E_OS_DESKTOP" != none ]]; then
@@ -217,6 +218,10 @@ if [[ "$E_OS_DESKTOP" != none ]]; then
   PKGS+=("${dp[@]}" "${gp[@]}")
   [[ " ${gp[*]} " == *" nvidia-open-dkms "* ]] && PKGS+=("$KPKG-headers")
 fi
+# today's packages can be signed with keys newer than this USB stick: get Arch's
+# newest keys first, so an ISO from months ago still installs
+run pacman -Sy --needed --noconfirm archlinux-keyring ||
+  warn "Couldn't get Arch's newest signing keys. Going on with the ones this USB stick has."
 run pacstrap -C "$INSTCONF" -K "$TARGET" "${PKGS[@]}"
 if [[ -n "${E_OS_DRY:-}" ]]; then
   run genfstab -U "$TARGET" ">>" "$TARGET/etc/fstab"

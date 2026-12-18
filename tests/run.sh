@@ -27,11 +27,15 @@ hasnt() {
 # ── lint ─────────────────────────────────────────────────────────────────
 if command -v shellcheck >/dev/null; then
   if out="$(shellcheck -x -S warning installer/e-os-install base/usr/bin/* base/usr/share/e-os/lib.sh \
-            base/usr/share/e-os/shell/e.bash base/usr/share/e-ultra/plugins/e-os.sh iso/build.sh iso/ci.sh iso/package-names.sh 2>&1)"; then ok
+            base/usr/share/e-os/shell/e.bash base/usr/share/e-ultra/plugins/e-os.sh iso/build.sh iso/ci.sh iso/package-names.sh 2>&1)" &&
+     out="$(shellcheck -S warning -s sh base/etc/profile.d/*.sh 2>&1)"; then ok
   else bad "shellcheck" "$out"; fi
 fi
 for f in installer/e-os-install base/usr/bin/* iso/*.sh; do
   if bash -n "$f" 2>/dev/null; then ok; else bad "syntax: $f"; fi
+done
+for f in base/etc/profile.d/*.sh; do
+  if sh -n "$f" 2>/dev/null; then ok; else bad "syntax: $f"; fi
 done
 
 # ── hardware ─────────────────────────────────────────────────────────────
@@ -64,6 +68,11 @@ has "install uefi nvme" "$out" "sgdisk -n1:0:+1G -t1:ef00" "mkfs.fat -F32 -n EFI
   "loader/entries/e-os.conf" "linux-zen " "intel-ucode" "plasma-desktop" "e-ultra e-os-base" "e-os-desktop --no-install --user sam plasma" \
   "useradd -m -G wheel -s /bin/bash sam" "en_US.UTF-8" "e os is installed."
 hasnt "install doesn't show the password" "$out" secret123
+# projects' instructions take git, make and a compiler for granted
+has "install has git and the build tools" "$out" " git " " base-devel "
+# an ISO that's months old still installs: Arch's newest signing keys come first
+has "install gets arch's newest keys" "$out" "pacman -Sy --needed --noconfirm archlinux-keyring"
+[[ "${out%%pacstrap*}" == *archlinux-keyring* ]] && ok || bad "the keys come before pacstrap" "$out"
 hasnt "install uefi has no grub" "$out" grub-install nvidia
 
 out="$(install_run E_OS_DISK=/dev/sda E_OS_FIRMWARE=bios E_OS_KERNEL=lts)"
@@ -117,6 +126,31 @@ out="$(printf '1\n1\n\n1\n/dev/sda\n' | env E_OS_PACCONF="$T/pacman.conf" E_OS_D
 out="$(printf '1\n1\n\n1\n/dev/nvme0n1\n11\n1\n1\nsam\npw\npw\n\nyes\n' | env -u E_OS_YES E_OS_PACCONF="$T/pacman.conf" \
   E_OS_DISKS="/dev/nvme0n1 512G Samsung SSD" E_OS_FIRMWARE=uefi E_OS_GPU=intel E_OS_CPU=x bash installer/e-os-install 2>&1)"
 has "menus to the end" "$out" "Desktop      None" "wipefs -af /dev/nvme0n1" "e os is installed." "Computer     e-os"
+
+# ── programs you install for yourself ───────────────────────────────────
+# pip, cargo, go and install scripts put programs in your home folder: they
+# run like any other, and logging in again doesn't add the folders twice
+PROF="$ROOT/base/etc/profile.d/e-os-paths.sh"
+if [[ -f "$PROF" ]]; then
+  out="$(HOME="$T/h" PATH=/usr/bin:/bin sh -c ". '$PROF'; . '$PROF'; printf %s \"\$PATH\"")"
+  has "your own programs run" ":$out:" ":$T/h/.local/bin:" ":$T/h/.cargo/bin:" ":$T/h/go/bin:" ":/usr/bin:"
+  [[ "$(grep -o "$T/h/.local/bin" <<< "${out//:/$'\n'}" | wc -l)" == 1 ]] && ok || bad "your own programs: each folder once" "$out"
+  [[ "${out%%/usr/bin*}" == *"$T/h/.local/bin"* ]] && ok || bad "your own programs: ~/.local/bin first, like Fedora" "$out"
+  # gem puts programs in a folder named after the Ruby version
+  mkdir -p "$T/h/.local/share/gem/ruby/3.4.0/bin"
+  out="$(HOME="$T/h" PATH=/usr/bin:/bin sh -c ". '$PROF'; printf %s \"\$PATH\"")"
+  has "gem's programs run" ":$out:" ":$T/h/.local/share/gem/ruby/3.4.0/bin:"
+  # pip install works for you (into your own folder); with sudo, Arch's
+  # guard against changing the system's Python stays
+  mkdir -p "$T/uid"; printf '#!/bin/sh\necho 1000\n' > "$T/uid/id"; chmod +x "$T/uid/id"
+  out="$(HOME="$T/h" PATH="$T/uid:/usr/bin:/bin" sh -c ". '$PROF'; printf %s \"\${PIP_BREAK_SYSTEM_PACKAGES:-}\"")"
+  [[ "$out" == 1 ]] && ok || bad "pip install works for you" "$out"
+  printf '#!/bin/sh\necho 0\n' > "$T/uid/id"
+  out="$(HOME="$T/h" PATH="$T/uid:/usr/bin:/bin" sh -c ". '$PROF'; printf %s \"\${PIP_BREAK_SYSTEM_PACKAGES:-}\"")"
+  [[ -z "$out" ]] && ok || bad "pip as root keeps Arch's guard" "$out"
+else
+  bad "base/etc/profile.d/e-os-paths.sh is missing"
+fi
 
 # ── desktop tool ─────────────────────────────────────────────────────────
 out="$(E_OS_HOME="$T/home" e-os-desktop --user sam hyprland 2>&1)"

@@ -131,6 +131,12 @@ e install steam
 In a terminal you can also type a request without the `e`: lines that
 aren't commands go to e.
 
+Regular commands work as on any Arch system, so a project's install steps
+work too. git, make and the compilers come installed. A command whose
+program you don't have yet (`npm install`, `cargo build`, `docker run`)
+gets that program installed first, then runs. Programs you install for
+yourself with pip, pipx, cargo, go or gem run by name.
+
 ## Trying it in a virtual machine
 
 With e ultra 2.0 or newer, `e get e os` asks, or:
