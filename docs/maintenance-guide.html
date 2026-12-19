@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Looking after e ultra and e os</title>
+<style>
+  @page { size: Letter; margin: 15mm 16mm 17mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Inter, "DejaVu Sans", sans-serif; font-size: 10.5pt; line-height: 1.5; color: #1b1f24; margin: 0; }
+  h1 { font-size: 28pt; line-height: 1.1; margin: 0 0 6pt; letter-spacing: -0.02em; }
+  h2 { font-size: 15pt; margin: 20pt 0 6pt; padding-top: 6pt; border-top: 2px solid #1b1f24; break-after: avoid; }
+  h2 .n { display: inline-block; min-width: 20pt; color: #0969da; }
+  h3 { font-size: 11.5pt; margin: 12pt 0 4pt; break-after: avoid; }
+  p { margin: 4pt 0; }
+  code, pre { font-family: "DejaVu Sans Mono", monospace; font-size: 8.8pt; }
+  code { background: #eef1f4; padding: 0 3px; border-radius: 3px; }
+  pre { background: #f6f8fa; border: 1px solid #d8dee4; border-radius: 6px; padding: 7px 10px; margin: 6pt 0;
+        white-space: pre-wrap; word-break: break-all; break-inside: avoid; }
+  ol, ul { padding-left: 18pt; margin: 4pt 0; }
+  li { margin: 2.5pt 0; break-inside: avoid; }
+  .lead { font-size: 12pt; color: #424a53; margin-bottom: 14pt; }
+  .box { border-left: 4px solid #0969da; background: #f0f6ff; padding: 7pt 11pt; margin: 9pt 0; break-inside: avoid; border-radius: 0 6px 6px 0; }
+  .box.warn { border-left-color: #bf8700; background: #fff8e5; }
+  .box.stop { border-left-color: #cf222e; background: #fff1f1; }
+  .box.ok { border-left-color: #1a7f37; background: #effbf1; }
+  .box b.t { display: block; margin-bottom: 2pt; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0; font-size: 9.6pt; break-inside: avoid; }
+  tr { break-inside: avoid; }
+  th, td { border: 1px solid #d0d7de; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+  th { background: #f6f8fa; font-weight: 600; }
+  .btn { font-weight: 600; border: 1px solid #c4ccd4; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px;
+         background: #f6f8fa; white-space: nowrap; font-size: 9.6pt; }
+  .green { color: #1a7f37; font-weight: 700; } .red { color: #cf222e; font-weight: 700; } .yellow { color: #9a6700; font-weight: 700; }
+  .page { break-before: page; }
+  .muted { color: #57606a; }
+  .keep { break-inside: avoid; }
+  .small { font-size: 9.4pt; }
+</style>
+</head>
+<body>
+
+<h1>Looking after<br>e ultra and e os</h1>
+<p class="lead">A guide for kalshux. No coding needed: everything here is done by clicking on github.com.
+It's also written so that anyone helping you later, a person or an AI, can follow it.</p>
+
+<div class="box ok">
+  <b class="t">The short version</b>
+  <ul>
+    <li><b>e ultra keeps working if nobody touches it.</b> Nothing expires, and there's nothing to pay for or renew.</li>
+    <li>Looking after it is a few hours a year: fix app names that changed, add new apps, and make a release.</li>
+    <li>Every change goes through a <b>pull request</b>, and the automatic checks test it before it counts.
+        If the checks are red, nothing has changed for anyone.</li>
+  </ul>
+</div>
+
+<div class="box warn">
+  <b class="t">Do this first</b>
+  v2.0 is half made: the release exists, but has no files, so nobody can update to it. It just needs the button in
+  <b>Job 2</b>. No changes needed first.
+</div>
+
+<h3>The jobs in this guide</h3>
+<table>
+  <tr><th style="width:5%">#</th><th>Job</th><th style="width:36%">When</th><th style="width:18%">Time</th></tr>
+  <tr><td>1</td><td>Check that everything is OK</td><td>Whenever you like</td><td>1 minute</td></tr>
+  <tr><td>2</td><td>Make a release</td><td>Now, for v2.0. Later, after changes</td><td>2 min, then wait 15</td></tr>
+  <tr><td>3</td><td>The safe way to change a file</td><td>Used by jobs 2, 4, 5 and 6</td><td></td></tr>
+  <tr><td>4</td><td>Add or fix an app</td><td>An app won't install, or a new app comes out</td><td>10 minutes</td></tr>
+  <tr><td>5</td><td>Add a program that GitHub projects need</td><td>A project says "run cargo build" and e doesn't know cargo</td><td>10 minutes</td></tr>
+  <tr><td>6</td><td>Teach e a new sentence (like a git command)</td><td>e doesn't understand something it should</td><td>15 minutes</td></tr>
+  <tr><td>7</td><td>Rebuild the e os ISO</td><td>Every few months</td><td>2 min, then wait 15</td></tr>
+  <tr><td>8</td><td>Fixes sent by other people</td><td>When someone sends one</td><td>5 minutes</td></tr>
+</table>
+<p class="muted small">After the jobs: when something breaks, getting help from an AI, and a page of quick links.</p>
+
+<h2>Words you'll see</h2>
+<table>
+  <tr><th style="width:22%">Word</th><th>What it means</th></tr>
+  <tr><td>Repository (repo)</td><td>A project's folder on GitHub. e ultra is <b>kalshux/e-ultra-</b> (public, anyone can see it).
+      e os is <b>kalshux/E-os</b> (private, only you).</td></tr>
+  <tr><td>main</td><td>The real version of the files. It's what people get.</td></tr>
+  <tr><td>Commit</td><td>One saved change.</td></tr>
+  <tr><td>Pull request (PR)</td><td>A proposed change. It doesn't count until you click <span class="btn">Merge pull request</span>.</td></tr>
+  <tr><td>Checks</td><td>About 1,300 automatic tests that run on every change, on Ubuntu, Arch, Fedora and Windows.
+      <span class="green">✓ green</span> = passed, <span class="red">✗ red</span> = something failed, <span class="yellow">● yellow</span> = still running.</td></tr>
+  <tr><td>Actions</td><td>The tab at the top of a repo where the checks run, and where the Release and Image buttons are.</td></tr>
+  <tr><td>Release</td><td>A numbered version that people download, like v2.0. <code>e update yourself</code> gets the newest one.</td></tr>
+</table>
+
+<h2><span class="n">1</span> Check that everything is OK</h2>
+<ol>
+  <li>Open <b>github.com/kalshux/e-ultra-</b>.</li>
+  <li>Near the top, next to the newest change, there's a <span class="green">✓</span>, a <span class="yellow">●</span> or a <span class="red">✗</span>.</li>
+  <li>Click it to see each check. A red one has a <span class="btn">Details</span> link that says what failed.</li>
+</ol>
+<p>GitHub also emails you when a run you started fails. Only the newest change counts: a red ✗ on an older
+change that a newer green one fixed doesn't matter.</p>
+
+<h2><span class="n">2</span> Make a release</h2>
+<p>People only get changes when there's a release. This works in the GitHub phone app too.</p>
+<ol>
+  <li>On <b>github.com/kalshux/e-ultra-</b>, open the <span class="btn">Actions</span> tab.</li>
+  <li>On the left, click <b>Release</b>.</li>
+  <li>On the right, click <span class="btn">Run workflow</span>, leave the branch on <b>main</b>, and click the green <span class="btn">Run workflow</span>.</li>
+  <li>Wait about 15 minutes. <span class="green">Green</span> means done: the <b>Releases</b> page (right side of the repo's front page) shows the version with its three
+      package files (.deb, .rpm and .pkg.tar.zst).</li>
+</ol>
+<div class="box">
+  <b class="t">If it's red</b>
+  Run it once more: it cleans up a half-made release by itself. Still red? See <b>When something breaks</b>.
+  If only the parts named <b>aur</b> or <b>copr</b> are red, the release itself worked. Those put e in extra places, and
+  they're skipped unless you set them up.
+</div>
+
+<h3>A new version, after changes</h3>
+<ol>
+  <li>Change the version number in the file <code>e</code> (at the top of the repo), line 7:
+      <pre>VERSION="2.0"</pre>
+      Use <code>2.0.1</code> for fixes, <code>2.1</code> for new things. Make this change the safe way (Job 3).</li>
+  <li>Optional: notes for people. In the folder <code>packaging/notes</code>, click <span class="btn">Add file</span> →
+      <span class="btn">Create new file</span>, name it after the version (<code>2.0.1.md</code>) and write a few lines about what
+      changed. <code>2.0.md</code> in the same folder is an example. Without notes, GitHub lists the changes by itself.</li>
+  <li>Once that's merged, run <b>Release</b> as above.</li>
+</ol>
+
+<h2><span class="n">3</span> The safe way to change a file</h2>
+<p>Jobs 2, 4, 5 and 6 change a file. Always do it like this, preferably on a computer's web browser:</p>
+<ol>
+  <li>Open the file on GitHub (links are on the last page).</li>
+  <li>Click the pencil, <span class="btn">✎ Edit this file</span>, and make your change.</li>
+  <li>Click <span class="btn">Commit changes…</span>, choose <b>Create a new branch for this commit and start a pull request</b>,
+      then <span class="btn">Propose changes</span>, then <span class="btn">Create pull request</span>.</li>
+  <li>Wait a few minutes for the checks at the bottom of the page:
+    <ul>
+      <li><span class="green">All checks have passed</span>: click <span class="btn">Merge pull request</span>, then <span class="btn">Confirm merge</span>. Done.</li>
+      <li><span class="red">Some checks were not successful</span>: click <span class="btn">Details</span>. If the problem is in one of the lists, the
+          message shows the exact line and what's wrong with it. Fix it from the <span class="btn">Files changed</span> tab
+          (the <b>…</b> menu → <b>Edit file</b>), or click <span class="btn">Close pull request</span> and start again.
+          While it's red, nothing has changed for anyone.</li>
+    </ul>
+  </li>
+</ol>
+<div class="box stop">
+  <b class="t">Never pick "Commit directly to the main branch"</b>
+  The pull request is what lets the checks catch a mistake before it reaches anyone.
+</div>
+
+<h2><span class="n">4</span> Add or fix an app</h2>
+<p>e has a list of 84 apps, saying what each one is called on each kind of Linux. The list is in the file
+<code>lib/pkgnames.sh</code>. It starts at the line <code>E_PKG_TABLE='</code> and ends at a line with just <code>'</code>.
+Each line is one app, with 6 parts separated by <code>|</code>:</p>
+<pre>steam|steam|steam-installer|steam|steam|com.valvesoftware.Steam</pre>
+<table>
+  <tr><th style="width:6%">Part</th><th>What it is</th><th style="width:36%">Example</th></tr>
+  <tr><td>1</td><td>What people type. Lowercase. For several names, put commas between them, no spaces after the commas.</td><td><code>vs code,vscode,visual studio code</code></td></tr>
+  <tr><td>2</td><td>The package on Arch (and Manjaro, EndeavourOS, e os…)</td><td><code>steam</code></td></tr>
+  <tr><td>3</td><td>The package on Debian and Ubuntu (and Mint, Pop!_OS…)</td><td><code>steam-installer</code></td></tr>
+  <tr><td>4</td><td>The package on Fedora</td><td><code>steam</code></td></tr>
+  <tr><td>5</td><td>The package on NixOS</td><td><code>steam</code></td></tr>
+  <tr><td>6</td><td>The app's Flathub ID</td><td><code>com.valvesoftware.Steam</code></td></tr>
+</table>
+<h3>Special values</h3>
+<ul>
+  <li><code>-</code> means that system doesn't have it. e uses Flathub there instead, if part 6 has an ID.</li>
+  <li><code>aur:NAME</code> (Arch only) means it's in the AUR, like <code>aur:spotify</code>.</li>
+  <li>Several packages: separate them with one space, like <code>gcc gcc-c++ make</code>.</li>
+</ul>
+<p>Real lines from the list:</p>
+<pre>discord|discord|-|-|discord|com.discordapp.Discord
+spotify|aur:spotify|-|-|spotify|com.spotify.Client</pre>
+<p class="small">Discord has no Debian or Fedora package, so people there get the Flathub one. Other kinds of Linux
+(openSUSE, Void, Alpine…) use the first name in part 1, with spaces turned into dashes.</p>
+
+<h3>Where to look up names</h3>
+<table class="small">
+  <tr><td style="width:24%">Arch</td><td><b>archlinux.org/packages</b>, and <b>aur.archlinux.org</b> for the AUR</td></tr>
+  <tr><td>Debian / Ubuntu</td><td><b>packages.ubuntu.com</b> or <b>packages.debian.org</b></td></tr>
+  <tr><td>Fedora</td><td><b>packages.fedoraproject.org</b></td></tr>
+  <tr><td>NixOS</td><td><b>search.nixos.org/packages</b></td></tr>
+  <tr><td>Flathub</td><td><b>flathub.org</b>. The ID is the end of the app page's address: flathub.org/apps/<b>com.valvesoftware.Steam</b></td></tr>
+</table>
+
+<h3>Fixing an app</h3>
+<p>If people say "e install X" fails with "Can't find", the distro has probably renamed the package. Look up the new
+name on that distro's site above and change that part of the line.</p>
+
+<div class="box stop">
+  <b class="t">Rules for all three lists (Jobs 4, 5 and 6)</b>
+  <ul>
+    <li><b>Never type an apostrophe (')</b>. It breaks the whole file. Write "do not" instead of "don't".</li>
+    <li>No spaces around <code>|</code> in the app and program lists.</li>
+    <li>Each name in part 1 only once in the whole list.</li>
+    <li>Add new lines anywhere between the list's first and last line.</li>
+  </ul>
+  If you get one wrong, the checks turn red and tell you which line, and what's wrong with it.
+</div>
+
+<h2><span class="n">5</span> Add a program that GitHub projects need</h2>
+<p>When a project's instructions say to type something like <code>cargo build</code> or <code>make install</code>, and that program
+isn't installed, e installs it first, then runs the command. It knows about 80 of these programs. To add one, use the
+list in <code>lib/pkgnames.sh</code> that starts with <code>E_CMD_TABLE='</code>. Each line has 5 parts:</p>
+<pre>the command|Arch|Debian/Ubuntu|Fedora|NixOS</pre>
+<p>Real lines:</p>
+<pre>make|make|make|make|gnumake
+ninja|ninja|ninja-build|ninja-build|ninja
+gcc,cc|gcc|gcc|gcc|gcc</pre>
+<ul>
+  <li>Part 1 is the command people type. If it has other names, put commas between them (<code>gcc,cc</code>).</li>
+  <li>The other parts are the package that has that command. Debian and Fedora call ninja's package <code>ninja-build</code>.</li>
+  <li><code>-</code> means that system has no package that gives this command.</li>
+  <li>To find the package, search the web for "which package has the <i>X</i> command on Fedora" (or Debian, or Arch).</li>
+</ul>
+<p>Same rules as the red box in Job 4.</p>
+
+<h2><span class="n">6</span> Teach e a new sentence (like a git command)</h2>
+<p>When nothing else fits what someone typed, e looks in a list of 182 commands described in plain words. It's in
+<code>lib/brain_cmds.sh</code>, starting at <code>E_BRAIN_CMDS='</code>. Each line has 4 parts, with <code> | </code>
+(space, bar, space) between them:</p>
+<pre>words that describe it | the command | what it does | safe or ask</pre>
+<p>Real lines:</p>
+<pre>show branches git | git branch -a | Lists the git branches. | safe
+undo commit git | git reset --soft HEAD~1 | Undoes the last commit; its changes stay in your files. | ask
+count words file | wc -w {file} | Counts the words in {file}. | safe</pre>
+<ol>
+  <li><b>Words</b>: the important words someone would use, in lowercase. <code>a/b</code> means either word
+      (<code>show log/commits/history git</code>). A word ending in <code>?</code> can be left out. e already knows
+      common words that mean the same thing (show, list and display; remove and delete; folder and dir).</li>
+  <li><b>The command</b>, exactly as you'd type it in a terminal. It can have blanks that e fills in from what was typed (below).</li>
+  <li><b>What it does</b>: one short sentence. No apostrophe, no <code>%</code> and no <code>\</code>.</li>
+  <li><code>safe</code> if it only shows something. <code>ask</code> if it changes anything; e asks before running those.</li>
+</ol>
+<table class="small keep">
+  <tr><th style="width:24%">Blank</th><th>e fills it with</th></tr>
+  <tr><td><code>{file}</code> <code>{file2}</code></td><td>a file (and a second file)</td></tr>
+  <tr><td><code>{dir}</code> <code>{path}</code></td><td>a folder, or a file or folder</td></tr>
+  <tr><td><code>{url}</code> <code>{host}</code></td><td>a web address, or a computer or website name</td></tr>
+  <tr><td><code>{port}</code> <code>{num}</code></td><td>a number</td></tr>
+  <tr><td><code>{name}</code> <code>{user}</code></td><td>one word</td></tr>
+  <tr><td><code>{text}</code></td><td>the rest of what was typed</td></tr>
+  <tr><td><code>{base}</code></td><td>the file's name without its ending (clip.mp4 → clip)</td></tr>
+  <tr><td><code>{dir=.}</code></td><td>a blank with a default: this folder, if none was given</td></tr>
+</table>
+<div class="box warn">
+  <b class="t">Careful</b>
+  These commands run on people's computers. Only add ones you're sure about, and mark anything that changes or
+  deletes something as <code>ask</code>.
+</div>
+<p class="small">The sentence in part 3 shows in English in the other 10 languages until someone translates it. That's fine.
+Translating is optional; leave it to a helper, because the language files are easy to break.</p>
+
+<h2><span class="n">7</span> Rebuild the e os ISO</h2>
+<p>The ISO is the file people put on a USB stick to install e os. It's built from your E-os repo. An old one keeps
+working for a few years, but very new computers may need a newer one.</p>
+<ol>
+  <li>Open <b>github.com/kalshux/E-os</b> → <span class="btn">Actions</span> → <b>Image</b> (on the left).</li>
+  <li>Click <span class="btn">Run workflow</span>, then the green <span class="btn">Run workflow</span>.</li>
+  <li>Wait about 15 minutes. <span class="green">Green</span> means the new ISO is in the release called <b>latest</b>
+      (<code>e-os-x86_64.iso</code> and its <code>.sha256</code> file).</li>
+</ol>
+<p>Do it every few months. Changes to e os's files rebuild it by themselves.</p>
+<div class="box">
+  <b class="t">Keep e os private</b>
+  e os's files and plans stay in <b>E-os</b>. e ultra is public, so it never gets e os files.
+</div>
+
+<h2><span class="n">8</span> Fixes sent by other people</h2>
+<p>Because e ultra is public, people can report problems (the <span class="btn">Issues</span> tab) and send fixes
+(the <span class="btn">Pull requests</span> tab). That's how a project keeps going without you doing everything.</p>
+<div class="box ok">
+  <b class="t">Safe to merge when all of these are true</b>
+  <ul>
+    <li>The checks are <span class="green">green</span>.</li>
+    <li><span class="btn">Files changed</span> shows only <code>lib/pkgnames.sh</code> and/or <code>lib/brain_cmds.sh</code>.</li>
+    <li>Every changed line is a list line, like the ones in Jobs 4, 5 and 6.</li>
+    <li>No new sentence command has <code>curl</code>, <code>wget</code>, <code>eval</code>, <code>base64</code>, <code>$(</code>
+        or a web address, and nothing marked <code>safe</code> deletes or changes anything.</li>
+  </ul>
+</div>
+<div class="box stop">
+  <b class="t">Don't merge it yourself</b>
+  Anything that changes other files, especially in <code>.github</code>. Thank the person in a comment and wait until
+  someone you trust can look. Never give strangers write access (<b>Settings → Collaborators</b>).
+</div>
+<p class="small">The first time someone sends a fix, GitHub may ask you to approve before the checks run. Only approve
+the safe kind above.</p>
+
+<h2>When something breaks</h2>
+<table>
+  <tr><th style="width:34%">What happened</th><th>What to do</th></tr>
+  <tr><td>A change you merged broke something</td><td>Open that pull request and click <span class="btn">Revert</span>,
+      then <span class="btn">Create pull request</span>. Merge it when it's green. That puts things back.</td></tr>
+  <tr><td>A release went bad</td><td>People can still install the previous version from the <b>Releases</b> page.
+      Revert the change, raise the version number (Job 2) and release again.</td></tr>
+  <tr><td>Someone reports a problem</td><td>Ask what they typed, what e said, and which Linux they use. If an app won't
+      install, it's usually Job 4.</td></tr>
+  <tr><td>A run fails before the tests start, mentioning an old or "deprecated" action</td><td>GitHub retired something
+      the run uses. It's a small fix in <code>.github/workflows</code>, but it's a job for a helper.</td></tr>
+  <tr><td>You can't fix it</td><td>That's OK. Write a note on the issue ("known problem, waiting for help") and come back
+      when you have help. Nothing gets worse by waiting.</td></tr>
+</table>
+
+<div class="keep">
+<h2>Getting help from an AI later</h2>
+<ul>
+  <li>Any AI chat works, and so does a free one on your own computer with Ollama, which e already supports.
+      Free ones are weaker, so keep jobs small.</li>
+  <li>Give it this guide, the part of the file you want to change, and one small job at a time.</li>
+  <li>Ask for just the new or changed line, put it in through a pull request (Job 3), and let the checks judge.</li>
+</ul>
+<p>An example request you can copy:</p>
+<pre>I look after e ultra, a bash tool. Its app list in lib/pkgnames.sh has one
+app per line, with 6 parts separated by "|": what people type (lowercase,
+commas between names) | Arch package | Debian/Ubuntu package | Fedora package |
+NixOS package | Flathub ID. "-" means that system doesn't have it, and
+"aur:NAME" means it's in the AUR. Write the line for Krita.
+Reply with only the line.</pre>
+</div>
+
+<h2>Quick links</h2>
+<table>
+  <tr><th style="width:36%">What</th><th>Where</th></tr>
+  <tr><td>e ultra</td><td>github.com/kalshux/e-ultra-</td></tr>
+  <tr><td>The checks</td><td>github.com/kalshux/e-ultra-/actions</td></tr>
+  <tr><td>Release button (Job 2)</td><td>github.com/kalshux/e-ultra-/actions/workflows/release.yml</td></tr>
+  <tr><td>Releases</td><td>github.com/kalshux/e-ultra-/releases</td></tr>
+  <tr><td>Version number (Job 2)</td><td>github.com/kalshux/e-ultra-/blob/main/e (line 7)</td></tr>
+  <tr><td>Apps and programs (Jobs 4, 5)</td><td>github.com/kalshux/e-ultra-/blob/main/lib/pkgnames.sh</td></tr>
+  <tr><td>Sentences (Job 6)</td><td>github.com/kalshux/e-ultra-/blob/main/lib/brain_cmds.sh</td></tr>
+  <tr><td>Release notes (Job 2)</td><td>github.com/kalshux/e-ultra-/tree/main/packaging/notes</td></tr>
+  <tr><td>e os</td><td>github.com/kalshux/E-os</td></tr>
+  <tr><td>Image button (Job 7)</td><td>github.com/kalshux/E-os/actions/workflows/image.yml</td></tr>
+  <tr><td>The newest e os ISO</td><td>github.com/kalshux/E-os/releases/tag/latest</td></tr>
+</table>
+
+<h3>Four rules</h3>
+<ol>
+  <li>Change things through a pull request, never straight on main.</li>
+  <li>Only merge when the checks are green.</li>
+  <li>One small change at a time.</li>
+  <li>If you're not sure, don't merge. Nothing breaks by waiting.</li>
+</ol>
+<p class="muted small" style="margin-top:18pt">Written December 2026. The source of this guide is docs/maintenance-guide.html in E-os; the PDF
+is made from it.</p>
+
+</body>
+</html>
