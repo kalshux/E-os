@@ -55,15 +55,15 @@ It's also written so that anyone helping you later, a person or an AI, can follo
 
 <div class="box warn">
   <b class="t">Do this first</b>
-  v2.0 is half made: the release exists, but has no files, so nobody can update to it. It just needs the button in
-  <b>Job 2</b>. No changes needed first.
+  Version 2.1 is ready but not released yet: all its changes are in, and the checks pass. Until it's released, people
+  still get 2.0. It just needs the button in <b>Job 2</b>. No changes needed first.
 </div>
 
 <h3>The jobs in this guide</h3>
 <table>
   <tr><th style="width:5%">#</th><th>Job</th><th style="width:36%">When</th><th style="width:18%">Time</th></tr>
   <tr><td>1</td><td>Check that everything is OK</td><td>Whenever you like</td><td>1 minute</td></tr>
-  <tr><td>2</td><td>Make a release</td><td>Now, for v2.0. Later, after changes</td><td>2 min, then wait 15</td></tr>
+  <tr><td>2</td><td>Make a release</td><td>Now, for v2.1. Later, after changes</td><td>2 min, then wait 15</td></tr>
   <tr><td>3</td><td>The safe way to change a file</td><td>Used by jobs 2, 4, 5 and 6</td><td></td></tr>
   <tr><td>4</td><td>Add or fix an app</td><td>An app won't install, or a new app comes out</td><td>10 minutes</td></tr>
   <tr><td>5</td><td>Add a program that GitHub projects need</td><td>A project says "run cargo build" and e doesn't know cargo</td><td>10 minutes</td></tr>
@@ -81,10 +81,10 @@ It's also written so that anyone helping you later, a person or an AI, can follo
   <tr><td>main</td><td>The real version of the files. It's what people get.</td></tr>
   <tr><td>Commit</td><td>One saved change.</td></tr>
   <tr><td>Pull request (PR)</td><td>A proposed change. It doesn't count until you click <span class="btn">Merge pull request</span>.</td></tr>
-  <tr><td>Checks</td><td>About 1,300 automatic tests that run on every change, on Ubuntu, Arch, Fedora and Windows.
+  <tr><td>Checks</td><td>About 1,400 automatic tests that run on every change, on Ubuntu, Arch, Fedora and Windows.
       <span class="green">✓ green</span> = passed, <span class="red">✗ red</span> = something failed, <span class="yellow">● yellow</span> = still running.</td></tr>
   <tr><td>Actions</td><td>The tab at the top of a repo where the checks run, and where the Release and Image buttons are.</td></tr>
-  <tr><td>Release</td><td>A numbered version that people download, like v2.0. <code>e update yourself</code> gets the newest one.</td></tr>
+  <tr><td>Release</td><td>A numbered version that people download, like v2.1. <code>e update yourself</code> gets the newest one.</td></tr>
 </table>
 
 <h2><span class="n">1</span> Check that everything is OK</h2>
@@ -115,11 +115,11 @@ change that a newer green one fixed doesn't matter.</p>
 <h3>A new version, after changes</h3>
 <ol>
   <li>Change the version number in the file <code>e</code> (at the top of the repo), line 7:
-      <pre>VERSION="2.0"</pre>
-      Use <code>2.0.1</code> for fixes, <code>2.1</code> for new things. Make this change the safe way (Job 3).</li>
+      <pre>VERSION="2.1"</pre>
+      Use <code>2.1.1</code> for fixes, <code>2.2</code> for new things. Make this change the safe way (Job 3).</li>
   <li>Optional: notes for people. In the folder <code>packaging/notes</code>, click <span class="btn">Add file</span> →
-      <span class="btn">Create new file</span>, name it after the version (<code>2.0.1.md</code>) and write a few lines about what
-      changed. <code>2.0.md</code> in the same folder is an example. Without notes, GitHub lists the changes by itself.</li>
+      <span class="btn">Create new file</span>, name it after the version (<code>2.1.1.md</code>) and write a few lines about what
+      changed. <code>2.1.md</code> in the same folder is an example. Without notes, GitHub lists the changes by itself.</li>
   <li>Once that's merged, run <b>Release</b> as above.</li>
 </ol>
 
@@ -146,7 +146,7 @@ change that a newer green one fixed doesn't matter.</p>
 </div>
 
 <h2><span class="n">4</span> Add or fix an app</h2>
-<p>e has a list of 84 apps, saying what each one is called on each kind of Linux. The list is in the file
+<p>e has a list of about 140 apps, saying what each one is called on each kind of Linux. The list is in the file
 <code>lib/pkgnames.sh</code>. It starts at the line <code>E_PKG_TABLE='</code> and ends at a line with just <code>'</code>.
 Each line is one app, with 6 parts separated by <code>|</code>:</p>
 <pre>steam|steam|steam-installer|steam|steam|com.valvesoftware.Steam</pre>
@@ -169,7 +169,8 @@ Each line is one app, with 6 parts separated by <code>|</code>:</p>
 <pre>discord|discord|-|-|discord|com.discordapp.Discord
 spotify|aur:spotify|-|-|spotify|com.spotify.Client</pre>
 <p class="small">Discord has no Debian or Fedora package, so people there get the Flathub one. Other kinds of Linux
-(openSUSE, Void, Alpine…) use the first name in part 1, with spaces turned into dashes.</p>
+(openSUSE, Void, Alpine…) use the first name in part 1, with spaces turned into dashes. openSUSE also tries the
+Fedora name (part 4) when it doesn't have that one, because the two mostly use the same names.</p>
 
 <h3>Where to look up names</h3>
 <table class="small">
@@ -184,8 +185,24 @@ spotify|aur:spotify|-|-|spotify|com.spotify.Client</pre>
 <p>If people say "e install X" fails with "Can't find", the distro has probably renamed the package. Look up the new
 name on that distro's site above and change that part of the line.</p>
 
+<div class="keep">
+<h3>When a program is replaced by another</h3>
+<p>Sometimes a program stops being made and a different one takes its place, like neofetch → fastfetch. For that,
+there's a short list in the same file, starting at <code>E_PKG_NEXT='</code>. Each line is the old package, then
+<code>|</code>, then the one that took over. Lowercase, no spaces around <code>|</code>:</p>
+<pre>neofetch|fastfetch
+youtube-dl|yt-dlp</pre>
+</div>
+<ul>
+  <li>e only uses the new one on computers that don't have the old one anymore, so older systems keep working as before.
+      If someone asks for neofetch on a new Ubuntu, e says fastfetch does the same job and offers it.</li>
+  <li>If the new one has different names on different kinds of Linux, put them all after the <code>|</code>, with one space
+      between them: <code>cheese|snapshot gnome-snapshot</code>. e uses the first one the computer has.</li>
+  <li>If the new one gets replaced later too, add a line for it as well. e follows the lines from one to the next.</li>
+</ul>
+
 <div class="box stop">
-  <b class="t">Rules for all three lists (Jobs 4, 5 and 6)</b>
+  <b class="t">Rules for all the lists (Jobs 4, 5 and 6)</b>
   <ul>
     <li><b>Never type an apostrophe (')</b>. It breaks the whole file. Write "do not" instead of "don't".</li>
     <li>No spaces around <code>|</code> in the app and program lists.</li>
@@ -339,7 +356,7 @@ Reply with only the line.</pre>
   <li>One small change at a time.</li>
   <li>If you're not sure, don't merge. Nothing breaks by waiting.</li>
 </ol>
-<p class="muted small" style="margin-top:18pt">Written December 2026. The source of this guide is docs/maintenance-guide.html in E-os; the PDF
+<p class="muted small" style="margin-top:18pt">Written December 2026, and brought up to date for version 2.1. The source of this guide is docs/maintenance-guide.html in E-os; the PDF
 is made from it.</p>
 
 </body>
